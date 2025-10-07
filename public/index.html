@@ -1,0 +1,4548 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ESP32 Smart Farm Dashboard - ระบบควบคุมและติดตามอัจฉริยะ</title>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+  
+  <style>
+    :root {
+      /* สีหลัก */
+      --primary: #0EA5E9;
+      --primary-dark: #0284C7;
+      --secondary: #8B5CF6;
+      --accent: #10B981;
+      --warning: #F59E0B;
+      --danger: #EF4444;
+      --success: #22C55E;
+      
+      /* สีพื้นหลังและพื้นผิว */
+      --bg-main: #0F1419;
+      --bg-card: #1A202C;
+      --bg-card-hover: #2D3748;
+      --bg-input: #2D3748;
+      --surface: #374151;
+      
+      /* สีข้อความ */
+      --text-primary: #F7FAFC;
+      --text-secondary: #E2E8F0;
+      --text-muted: #9CA3AF;
+      --text-inverse: #1A202C;
+      
+      /* เส้นขอบและเงา */
+      --border: #374151;
+      --border-hover: #4B5563;
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+      --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+      
+      /* การเคลื่อนไหวและการเปลี่ยนแปลง */
+      --transition-fast: all 0.15s ease-out;
+      --transition-normal: all 0.25s ease-out;
+      --transition-slow: all 0.35s ease-out;
+      --bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 14px;
+      font-weight: 400;
+      line-height: 1.6;
+      color: var(--text-primary);
+      background: var(--bg-main);
+      background-image: 
+        radial-gradient(at 40% 20%, hsla(228, 100%, 74%, 0.05) 0px, transparent 50%),
+        radial-gradient(at 80% 0%, hsla(189, 100%, 56%, 0.05) 0px, transparent 50%),
+        radial-gradient(at 0% 50%, hsla(355, 100%, 93%, 0.05) 0px, transparent 50%);
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* Header */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(20px);
+      background: rgba(15, 20, 25, 0.9);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      animation: slideDown 0.6s ease-out;
+    }
+
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-icon {
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: 0.75rem;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 1.25rem;
+      font-weight: 700;
+      box-shadow: var(--shadow-lg);
+      animation: pulse 2s infinite;
+    }
+
+    .brand-text h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--text-primary), var(--text-secondary));
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 0.25rem;
+    }
+
+    .brand-subtitle {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      font-weight: 300;
+    }
+
+    .status-badges {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      border-radius: 2rem;
+      font-size: 0.875rem;
+      font-weight: 500;
+      transition: var(--transition-normal);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .badge::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+      transition: left 0.6s;
+    }
+
+    .badge:hover::before {
+      left: 100%;
+    }
+
+    .badge.connected {
+      background: rgba(34, 197, 94, 0.1);
+      border-color: rgba(34, 197, 94, 0.3);
+      color: var(--success);
+    }
+
+    .badge.disconnected {
+      background: rgba(239, 68, 68, 0.1);
+      border-color: rgba(239, 68, 68, 0.3);
+      color: var(--danger);
+    }
+
+    .badge.offline {
+      background: rgba(156, 163, 175, 0.1);
+      border-color: rgba(156, 163, 175, 0.3);
+      color: var(--text-muted);
+    }
+
+    .badge.info {
+      background: rgba(14, 165, 233, 0.1);
+      border-color: rgba(14, 165, 233, 0.3);
+      color: var(--primary);
+    }
+
+    .status-dot {
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 50%;
+      background: currentColor;
+      animation: pulse 2s infinite;
+    }
+
+    /* Main Layout */
+    .main {
+      padding: 2rem;
+      display: grid;
+      gap: 2rem;
+      max-width: 1600px;
+      margin: 0 auto;
+      grid-template-columns: 1fr;
+      min-height: calc(100vh - 120px);
+    }
+
+    @media (min-width: 1200px) {
+      .main {
+        grid-template-columns: 2fr 1fr;
+      }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 1.5rem;
+      padding: 2rem;
+      box-shadow: var(--shadow-lg);
+      backdrop-filter: blur(10px);
+      transition: var(--transition-normal);
+      position: relative;
+      overflow: hidden;
+      animation: fadeInUp 0.6s ease-out forwards;
+      opacity: 0;
+      height: fit-content;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 0.25rem;
+      background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+      border-radius: 1.5rem 1.5rem 0 0;
+    }
+
+    .card:hover {
+      transform: translateY(-0.25rem);
+      box-shadow: var(--shadow-xl);
+      border-color: var(--border-hover);
+      background: var(--bg-card-hover);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-icon {
+      width: 3rem;
+      height: 3rem;
+      border-radius: 1rem;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 1.5rem;
+      box-shadow: var(--shadow-md);
+      flex-shrink: 0;
+    }
+
+    .card-title {
+      font-size: 1.5rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 0.25rem;
+    }
+
+    .card-subtitle {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      font-weight: 300;
+    }
+
+    /* Tab System */
+    .tabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    .tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tab {
+      padding: 0.75rem 1.5rem;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      border-radius: 0.5rem 0.5rem 0 0;
+      transition: var(--transition-normal);
+      position: relative;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .tab:hover {
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .tab.active {
+      color: var(--primary);
+      background: rgba(14, 165, 233, 0.1);
+    }
+
+    .tab.active::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: var(--primary);
+    }
+
+    .tab-content {
+      display: none;
+      animation: fadeIn 0.3s ease-out;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    /* Device Cards */
+    .devices-grid {
+      display: grid;
+      gap: 1.5rem;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+    }
+
+    .device-card {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.05), rgba(139, 92, 246, 0.05));
+      border: 1px solid var(--border);
+      border-radius: 1.25rem;
+      padding: 1.5rem;
+      transition: var(--transition-normal);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .device-card::before {
+      content: '';
+      position: absolute;
+      top: -2px;
+      left: -2px;
+      right: -2px;
+      bottom: -2px;
+      background: linear-gradient(45deg, var(--primary), var(--secondary), var(--accent));
+      border-radius: 1.25rem;
+      z-index: -1;
+      opacity: 0;
+      transition: var(--transition-normal);
+    }
+
+    .device-card:hover::before {
+      opacity: 1;
+    }
+
+    .device-card:hover {
+      transform: scale(1.02);
+      box-shadow: var(--shadow-xl);
+    }
+
+    .device-card.offline {
+      opacity: 0.6;
+      background: linear-gradient(135deg, rgba(156, 163, 175, 0.05), rgba(107, 114, 128, 0.05));
+      border-color: var(--text-muted);
+    }
+
+    .device-card.offline::after {
+      
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      background: rgba(239, 68, 68, 0.9);
+      color: white;
+      padding: 0.25rem 0.75rem;
+      border-radius: 1rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      z-index: 10;
+    }
+
+    .device-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .chip-info {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .chip-id {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', monospace;
+      word-break: break-all;
+    }
+
+    .device-status {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      border-radius: 2rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+      background: rgba(34, 197, 94, 0.1);
+      color: var(--success);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      flex-shrink: 0;
+    }
+
+    .device-status.offline {
+      background: rgba(239, 68, 68, 0.1);
+      color: var(--danger);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    .last-seen {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+      word-break: break-all;
+    }
+
+    /* Gauge Components */
+    .gauges-container {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 1rem;
+      margin: 1.5rem 0;
+    }
+
+    .gauge {
+      position: relative;
+      width: 160px;
+      height: 160px;
+      margin: 0 auto;
+    }
+
+    .gauge-svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .gauge-bg {
+      fill: none;
+      stroke: var(--border);
+      stroke-width: 10;
+      stroke-linecap: round;
+    }
+
+    .gauge-fill {
+      fill: none;
+      stroke-width: 10;
+      stroke-linecap: round;
+      transition: stroke-dasharray 0.6s ease-in-out;
+    }
+
+    .gauge-text {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+
+    .gauge-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      transition: var(--transition-normal);
+    }
+
+    .gauge-unit {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-left: 0.25rem;
+    }
+
+    .gauge-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+      font-weight: 400;
+    }
+
+    /* Update animations */
+    .gauge-updated {
+      animation: gaugeFlash 0.8s ease-in-out;
+    }
+
+    .value-updated {
+      animation: valueHighlight 1s ease-in-out;
+    }
+
+    .device-updated {
+      animation: devicePulse 0.6s ease-in-out;
+    }
+
+    @keyframes gaugeFlash {
+      0%, 100% { 
+        opacity: 1; 
+        filter: brightness(1);
+      }
+      50% { 
+        opacity: 0.8; 
+        filter: brightness(1.3);
+        transform: scale(1.05);
+      }
+    }
+
+    @keyframes valueHighlight {
+      0%, 100% { 
+        color: var(--text-primary);
+        text-shadow: none;
+      }
+      50% { 
+        color: var(--accent);
+        text-shadow: 0 0 10px rgba(16, 185, 129, 0.5);
+      }
+    }
+
+    @keyframes devicePulse {
+      0% { 
+        transform: scale(1); 
+        box-shadow: var(--shadow-lg);
+      }
+      50% { 
+        transform: scale(1.01); 
+        box-shadow: 0 0 30px rgba(14, 165, 233, 0.2);
+      }
+      100% { 
+        transform: scale(1); 
+        box-shadow: var(--shadow-lg);
+      }
+    }
+
+    /* Chart Container */
+    .chart-container {
+      position: relative;
+      height: 250px;
+      margin: 1rem 0;
+    }
+
+    .charts-container {
+      margin: 1rem 0;
+    }
+
+    .charts-container .chart-container {
+      margin-bottom: 1.5rem;
+    }
+
+    .charts-container .chart-container:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Controls */
+    .device-controls {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-top: 1rem;
+    }
+
+    .control-section {
+      margin-bottom: 2rem;
+    }
+
+    .control-section h3 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 1rem;
+    }
+
+    .relay-button, .custom-button {
+      flex: 1;
+      min-width: 120px;
+      padding: 0.75rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-size: 0.875rem;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      transition: var(--transition-normal);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      text-align: center;
+    }
+
+    .relay-button::before, .custom-button::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 50%;
+      transition: all 0.4s ease-out;
+      transform: translate(-50%, -50%);
+    }
+
+    .relay-button:hover::before, .custom-button:hover::before {
+      width: 300px;
+      height: 300px;
+    }
+
+    .relay-button:hover, .custom-button:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .relay-button.on {
+      background: linear-gradient(135deg, var(--success), #059669);
+      border-color: var(--success);
+      color: white;
+      box-shadow: 0 0 20px rgba(34, 197, 94, 0.3);
+    }
+
+    .relay-button.off {
+      background: var(--bg-input);
+      border-color: var(--border);
+    }
+
+    .relay-button:disabled, .custom-button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .relay-button .status-dot, .custom-button .status-dot {
+      width: 0.5rem;
+      height: 0.5rem;
+    }
+
+    .relay-text {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Button feedback states */
+    .success-feedback {
+      background: linear-gradient(135deg, var(--success), #16a34a) !important;
+      border-color: var(--success) !important;
+      color: white !important;
+      animation: successPulse 0.5s ease-in-out;
+    }
+
+    .error-feedback {
+      background: linear-gradient(135deg, var(--danger), #dc2626) !important;
+      border-color: var(--danger) !important;
+      color: white !important;
+      animation: errorShake 0.5s ease-in-out;
+    }
+
+    @keyframes successPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); box-shadow: 0 0 20px rgba(34, 197, 94, 0.5); }
+    }
+
+    @keyframes errorShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+
+    /* Button state change animation */
+    .relay-state-changed {
+      animation: relayStateChange 1s ease-in-out;
+    }
+
+    @keyframes relayStateChange {
+      0%, 100% { 
+        transform: scale(1); 
+      }
+      25% { 
+        transform: scale(0.95); 
+      }
+      50% { 
+        transform: scale(1.05); 
+        box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
+      }
+      75% { 
+        transform: scale(0.98); 
+      }
+    }
+
+    /* Forms */
+    .form-grid {
+      display: grid;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .form-grid.cols-2 {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .form-grid.cols-3 {
+      grid-template-columns: 1fr 1fr 1fr;
+    }
+
+    .form-grid.cols-4 {
+      grid-template-columns: 2fr auto auto auto;
+    }
+
+    @media (max-width: 768px) {
+      .form-grid.cols-2,
+      .form-grid.cols-3,
+      .form-grid.cols-4 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .form-input, .form-select {
+      padding: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-size: 0.875rem;
+      font-family: inherit;
+      transition: var(--transition-normal);
+      backdrop-filter: blur(10px);
+      width: 100%;
+    }
+
+    .form-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .form-input:focus, .form-select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.1);
+      background: var(--bg-card);
+    }
+
+    .primary-button, .danger-button, .success-button {
+      padding: 1rem 2rem;
+      border: none;
+      border-radius: 0.75rem;
+      color: white;
+      font-size: 0.875rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: var(--transition-normal);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      box-shadow: var(--shadow-md);
+    }
+
+    .primary-button {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    }
+
+    .danger-button {
+      background: linear-gradient(135deg, var(--danger), #dc2626);
+    }
+
+    .success-button {
+      background: linear-gradient(135deg, var(--success), #16a34a);
+    }
+
+    .primary-button:hover, .danger-button:hover, .success-button:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .primary-button:active, .danger-button:active, .success-button:active {
+      transform: translateY(0);
+    }
+
+    .primary-button:disabled, .danger-button:disabled, .success-button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Management Lists */
+    .management-list {
+      space-y: 1rem;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    .management-list::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .management-list::-webkit-scrollbar-track {
+      background: var(--bg-input);
+      border-radius: 3px;
+    }
+
+    .management-list::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 3px;
+    }
+
+    .management-list::-webkit-scrollbar-thumb:hover {
+      background: var(--border-hover);
+    }
+
+    .list-item {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      transition: var(--transition-normal);
+      cursor: move;
+    }
+
+    .list-item:hover {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: var(--border-hover);
+    }
+
+    .list-item.dragging {
+      opacity: 0.5;
+      transform: rotate(2deg);
+    }
+
+    .list-item-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .list-item-title {
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 0.25rem;
+      word-break: break-word;
+    }
+
+    .list-item-subtitle {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      word-break: break-word;
+    }
+
+    .list-item-actions {
+      display: flex;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+
+    .icon-button {
+      width: 2.5rem;
+      height: 2.5rem;
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      background: var(--bg-input);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: var(--transition-normal);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+    }
+
+    .icon-button:hover {
+      background: var(--border);
+      color: var(--text-primary);
+    }
+
+    .icon-button.danger:hover {
+      background: var(--danger);
+      color: white;
+      border-color: var(--danger);
+    }
+
+    /* Collapsible Log Container */
+    .log-card {
+      position: relative;
+    }
+
+    .log-card.collapsed .log-container {
+      max-height: 100px;
+    }
+
+    .log-card.collapsed::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 50px;
+      background: linear-gradient(transparent, var(--bg-card));
+      pointer-events: none;
+      border-radius: 0 0 1rem 1rem;
+    }
+
+    .log-toggle {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      z-index: 10;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      width: 2rem;
+      height: 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: var(--transition-normal);
+    }
+
+    .log-toggle:hover {
+      background: var(--border);
+    }
+
+    .log-container {
+      background: #0D1117;
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: 1.5rem;
+      padding-right: 3rem;
+      font-family: 'JetBrains Mono', 'Fira Code', monospace;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      max-height: 400px;
+      overflow-y: auto;
+      color: #E6EDF3;
+      position: relative;
+      transition: max-height 0.3s ease-out;
+    }
+
+    .log-container::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--primary), transparent);
+    }
+
+    .log-container::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .log-container::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .log-container::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 4px;
+    }
+
+    .log-container::-webkit-scrollbar-thumb:hover {
+      background: var(--border-hover);
+    }
+
+    /* Toast Notifications */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: 1rem;
+      padding: 1rem 1.5rem;
+      box-shadow: var(--shadow-xl);
+      backdrop-filter: blur(20px);
+      color: var(--text-primary);
+      font-weight: 500;
+      z-index: 1000;
+      animation: slideInRight 0.4s ease-out;
+      max-width: 400px;
+      word-wrap: break-word;
+    }
+
+    .toast.success {
+      border-left-color: var(--success);
+    }
+
+    .toast.error {
+      border-left-color: var(--danger);
+    }
+
+    .toast.warning {
+      border-left-color: var(--warning);
+    }
+
+    /* Template section styles */
+    .template-section {
+      margin-bottom: 1.5rem; 
+      padding: 1rem; 
+      background: rgba(14, 165, 233, 0.05); 
+      border-radius: 0.75rem; 
+      border: 1px solid rgba(14, 165, 233, 0.2);
+    }
+
+    .template-title {
+      margin-bottom: 0.5rem; 
+      color: var(--primary);
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .template-buttons {
+      display: flex; 
+      gap: 0.5rem; 
+      flex-wrap: wrap;
+    }
+
+    .template-button {
+      padding: 0.5rem 1rem; 
+      font-size: 0.75rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--primary);
+      background: transparent;
+      color: var(--primary);
+      cursor: pointer;
+      transition: var(--transition-normal);
+    }
+
+    .template-button:hover {
+      background: var(--primary);
+      color: white;
+    }
+
+    /* Paired condition styles */
+    .paired-condition-section {
+      margin: 2rem 0; 
+      padding: 1.5rem; 
+      background: rgba(139, 92, 246, 0.05); 
+      border-radius: 1rem; 
+      border: 1px solid rgba(139, 92, 246, 0.2);
+    }
+
+    .paired-condition-title {
+      margin-bottom: 1rem; 
+      color: var(--secondary);
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+
+    .condition-pair {
+      display: grid; 
+      grid-template-columns: 1fr 1fr; 
+      gap: 2rem; 
+      margin-bottom: 1rem;
+    }
+
+    @media (max-width: 768px) {
+      .condition-pair {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+      }
+    }
+
+    .condition-on, .condition-off {
+      padding: 1rem; 
+      border-radius: 0.75rem; 
+      border: 1px solid;
+    }
+
+    .condition-on {
+      background: rgba(34, 197, 94, 0.1); 
+      border-color: rgba(34, 197, 94, 0.3);
+    }
+
+    .condition-off {
+      background: rgba(239, 68, 68, 0.1); 
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+
+    .condition-header {
+      color: var(--success); 
+      margin-bottom: 0.75rem;
+      font-weight: 600;
+    }
+
+    .condition-off .condition-header {
+      color: var(--danger);
+    }
+
+    /* Config section styles */
+    .config-section {
+      margin-bottom: 2rem;
+      padding: 1.5rem;
+      background: rgba(16, 185, 129, 0.05);
+      border-radius: 1rem;
+      border: 1px solid rgba(16, 185, 129, 0.2);
+    }
+
+    .config-title {
+      margin-bottom: 1rem;
+      color: var(--accent);
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+
+    .config-current-value {
+      padding: 1rem;
+      background: var(--bg-input);
+      border-radius: 0.75rem;
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .config-value-display {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 0.5rem;
+    }
+
+    .config-value-description {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .config-presets {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-top: 1rem;
+    }
+
+    .preset-button {
+      padding: 0.5rem 1rem;
+      font-size: 0.75rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--accent);
+      background: transparent;
+      color: var(--accent);
+      cursor: pointer;
+      transition: var(--transition-normal);
+    }
+
+    .preset-button:hover {
+      background: var(--accent);
+      color: white;
+    }
+
+    .info-box {
+      background: rgba(14, 165, 233, 0.05);
+      border-radius: 0.75rem;
+      padding: 1rem;
+      border: 1px solid rgba(14, 165, 233, 0.2);
+      margin-top: 1.5rem;
+    }
+
+    .info-box-title {
+      margin-bottom: 0.5rem;
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .info-box-content {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    /* Animations */
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(2rem);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes slideDown {
+      from {
+        opacity: 0;
+        transform: translateY(-100%);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes slideInRight {
+      from {
+        opacity: 0;
+        transform: translateX(100%);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes pulse {
+      0%, 100% {
+        opacity: 1;
+      }
+      50% {
+        opacity: 0.7;
+      }
+    }
+
+    .card:nth-child(1) { animation-delay: 0s; }
+    .card:nth-child(2) { animation-delay: 0.1s; }
+    .card:nth-child(3) { animation-delay: 0.2s; }
+    .card:nth-child(4) { animation-delay: 0.3s; }
+
+    /* Responsive Design */
+    @media (max-width: 1024px) {
+      .main {
+        grid-template-columns: 1fr;
+      }
+      
+      .devices-grid {
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      }
+      
+      .chart-container {
+        height: 200px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .header {
+        padding: 1rem;
+        flex-direction: column;
+        text-align: center;
+        gap: 1rem;
+      }
+
+      .status-badges {
+        justify-content: center;
+      }
+
+      .main {
+        padding: 1rem;
+        gap: 1.5rem;
+      }
+
+      .card {
+        padding: 1.5rem;
+      }
+
+      .devices-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .gauges-container {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .gauge {
+        width: 140px;
+        height: 140px;
+      }
+
+      .device-controls {
+        flex-direction: column;
+      }
+
+      .relay-button, .custom-button {
+        min-width: unset;
+      }
+
+      .toast {
+        bottom: 1rem;
+        right: 1rem;
+        left: 1rem;
+        max-width: none;
+      }
+
+      .tabs {
+        justify-content: flex-start;
+      }
+
+      .tab {
+        flex-shrink: 0;
+        min-width: max-content;
+      }
+
+      .brand-text h1 {
+        font-size: 1.25rem;
+      }
+
+      .brand-subtitle {
+        font-size: 0.75rem;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .form-grid.cols-2,
+      .form-grid.cols-3,
+      .form-grid.cols-4 {
+        grid-template-columns: 1fr;
+        gap: 0.75rem;
+      }
+
+      .device-card {
+        padding: 1rem;
+      }
+
+      .gauges-container {
+        grid-template-columns: 1fr;
+      }
+
+      .gauge {
+        width: 120px;
+        height: 120px;
+      }
+    }
+
+    /* Loading States */
+    .loading {
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    .skeleton {
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+      background-size: 200px 100%;
+      animation: shimmer 1.5s ease-in-out infinite;
+    }
+
+    @keyframes shimmer {
+      0% {
+        background-position: -200px 0;
+      }
+      100% {
+        background-position: calc(200px + 100%) 0;
+      }
+    }
+
+    /* Empty States */
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: var(--text-muted);
+    }
+
+    .empty-state .icon {
+      font-size: 4rem;
+      margin-bottom: 1rem;
+      opacity: 0.5;
+    }
+
+    .empty-state .title {
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      color: var(--text-secondary);
+    }
+
+    .empty-state .subtitle {
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+
+    /* Special indicators */
+    .rs485-indicator {
+      display: inline-block;
+      width: 0.5rem;
+      height: 0.5rem;
+      background: var(--accent);
+      border-radius: 50%;
+      margin-left: 0.25rem;
+      animation: pulse 2s infinite;
+    }
+
+    .data-fresh {
+      position: relative;
+    }
+
+    .data-fresh::after {
+      content: '';
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      width: 8px;
+      height: 8px;
+      background: var(--success);
+      border-radius: 50%;
+      animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+
+    @keyframes ping {
+      75%, 100% {
+        transform: scale(2);
+        opacity: 0;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Header -->
+  <header class="header">
+    <div class="header-brand">
+      <div class="brand-icon">
+        <span>🌱</span>
+      </div>
+      <div class="brand-text">
+        <h1>ESP32 Smart Farm</h1>
+        <div class="brand-subtitle">ระบบติดตามและควบคุมไร่อัจฉริยะแบบเรียลไทม์</div>
+      </div>
+    </div>
+    
+    <div class="status-badges">
+      <div id="sseStatus" class="badge disconnected">
+        <div class="status-dot"></div>
+        <span>เชื่อมต่อ...</span>
+      </div>
+      <div id="deviceCount" class="badge info">
+        <span>📱</span>
+        <span>0 อุปกรณ์</span>
+      </div>
+      <div id="lastUpdate" class="badge info">
+        <span>🔄</span>
+        <span>ไม่มีข้อมูล</span>
+      </div>
+      <div id="exportCsv" class="badge info">
+        <span>📊</span>
+        <span>ส่งออก CSV</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- Left Column: Devices -->
+    <div>
+      <!-- Devices Section -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-icon">
+            <span>🔌</span>
+          </div>
+          <div>
+            <h2 class="card-title">อุปกรณ์เซนเซอร์</h2>
+            <div class="card-subtitle">รายการอุปกรณ์และการติดตามแบบเรียลไทม์</div>
+          </div>
+        </div>
+        <div id="devicesGrid" class="devices-grid">
+          <!-- Devices will be rendered here -->
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Controls & Management -->
+    <div>
+      <!-- Management Tabs -->
+      <section class="card">
+        <div class="tabs">
+          <button class="tab active" data-tab="controls">ควบคุมเร็ว</button>
+          <button class="tab" data-tab="relays">จัดการรีเลย์</button>
+          <button class="tab" data-tab="buttons">ปุ่มกำหนดเอง</button>
+          <button class="tab" data-tab="conditions">เงื่อนไขอัตโนมัติ</button>
+          <button class="tab" data-tab="schedules">ตารางเวลา</button>
+          <button class="tab" data-tab="gauges">จัดการเกจ</button>
+          <button class="tab" data-tab="charts">จัดการกราฟ</button>
+          <button class="tab" data-tab="config">ตั้งค่าระบบ</button>
+        </div>
+
+        <!-- Quick Controls Tab -->
+        <div id="controls" class="tab-content active">
+          <div class="card-header" style="border: none; padding: 0; margin-bottom: 1rem;">
+            <div class="card-icon">
+              <span>🎛️</span>
+            </div>
+            <div>
+              <h3 class="card-title" style="font-size: 1.25rem;">ควบคุมด่วน</h3>
+              <div class="card-subtitle">สั่งงานอุปกรณ์โดยตรง</div>
+            </div>
+          </div>
+          
+          <div class="form-grid cols-4">
+            <input id="chipId" class="form-input" placeholder="รหัสชิป (เช่น A1B2C3D4)" type="text" />
+            <select id="channel" class="form-select">
+              <!-- Options will be populated dynamically -->
+            </select>
+            <select id="action" class="form-select">
+              <option value="on">เปิด</option>
+              <option value="off">ปิด</option>
+            </select>
+            <button id="sendBtn" class="primary-button">
+              <span>⚡</span>
+              <span>ส่งคำสั่ง</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Relay Management Tab -->
+        <div id="relays" class="tab-content">
+          <div class="card-header" style="border: none; padding: 0; margin-bottom: 1rem;">
+            <div class="card-icon">
+              <span>🔌</span>
+            </div>
+            <div>
+              <h3 class="card-title" style="font-size: 1.25rem;">จัดการรีเลย์</h3>
+              <div class="card-subtitle">เพิ่ม แก้ไข และจัดการรีเลย์ GPIO / RS485 Modbus RTU</div>
+            </div>
+          </div>
+
+          <div class="form-grid cols-2" style="margin-bottom: 1rem;">
+            <input id="relayName" class="form-input" placeholder="ชื่อรีเลย์ (เช่น ปั๊มน้ำ)" />
+            <input id="relayChannel" class="form-input" placeholder="Channel (เช่น pump1, valve2)" />
+            <select id="relayType" class="form-select">
+              <option value="gpio">GPIO (ธรรมดา)</option>
+              <option value="rs485">RS485 Modbus RTU</option>
+            </select>
+            <input id="relayAddress" class="form-input" placeholder="RS485 Address (1-255)" type="number" min="1" max="255" style="display: none;" />
+            <input id="relayIcon" class="form-input" placeholder="ไอคอน (emoji)" maxlength="2" />
+            <div></div>
+          </div>
+          <button id="addRelay" class="success-button" style="width: 100%; margin-bottom: 1rem;">
+            <span>➕</span>
+            <span>เพิ่มรีเลย์</span>
+          </button>
+
+          <div id="relaysList" class="management-list">
+            <!-- Relays list will be rendered here -->
+          </div>
+        </div>
+
+        <!-- Custom Buttons Tab -->
+        <div id="buttons" class="tab-content">
+          <div class="card-header" style="border: none; padding: 0; margin-bottom: 1rem;">
+            <div class="card-icon">
+              <span>🔘</span>
+            </div>
+            <div>
+              <h3 class="card-title" style="font-size: 1.25rem;">ปุ่มกำหนดเอง</h3>
+              <div class="card-subtitle">สร้างปุ่มควบคุมตามต้องการ</div>
+            </div>
+          </div>
+
+          <div class="form-grid cols-2" style="margin-bottom: 1rem;">
+            <input id="buttonName" class="form-input" placeholder="ชื่อปุ่ม" />
+            <input id="buttonChipId" class="form-input" placeholder="รหัสชิป" />
+            <select id="buttonChannel" class="form-select">
+              <!-- Options will be populated dynamically -->
+            </select>
+            <select id="buttonAction" class="form-select">
+              <option value="on">เปิด</option>
+              <option value="off">ปิด</option>
+            </select>
+          </div>
+          <button id="addButton" class="success-button" style="width: 100%; margin-bottom: 1rem;">
+            <span>➕</span>
+            <span>เพิ่มปุ่ม</span>
+          </button>
+
+          <div id="customButtonsList" class="management-list">
+            <!-- Custom buttons will be rendered here -->
+          </div>
+
+          <div id="customButtonsContainer" class="device-controls">
+            <!-- Custom buttons will appear here -->
+          </div>
+        </div>
+
+        <!-- Enhanced Conditions Tab -->
+        <div id="conditions" class="tab-content">
+          <div class="card-header" style="border: none; padding: 0; margin-bottom: 1rem;">
+            <div class="card-icon">
+              <span>⚙️</span>
+            </div>
+            <div>
+              <h3 class="card-title" style="font-size: 1.25rem;">เงื่อนไขอัตโนมัติ</h3>
+              <div class="card-subtitle">ตั้งให้ทำงานตามค่าเซนเซอร์ (รองรับเงื่อนไขเปิด-ปิดแยกกัน)</div>
+            </div>
+          </div>
+
+          <!-- Quick Condition Templates -->
+          <div class="template-section">
+            <h4 class="template-title">🚀 เทมเพลตด่วน</h4>
+            <div class="template-buttons">
+              <button class="template-button" onclick="loadConditionTemplate('temperature')">
+                🌡️ ควบคุมอุณหภูมิ
+              </button>
+              <button class="template-button" onclick="loadConditionTemplate('humidity')">
+                💧 ควบคุมความชื้น
+              </button>
+              <button class="template-button" onclick="loadConditionTemplate('soil')">
+                🌱 รดน้ำอัตโนมัติ
+              </button>
+              <button class="template-button" onclick="loadConditionTemplate('light')">
+                💡 ควบคุมแสง
+              </button>
+            </div>
+          </div>
+
+          <!-- Single Condition Form -->
+          <div class="form-grid cols-2" style="margin-bottom: 1rem;">
+            <input id="conditionName" class="form-input" placeholder="ชื่อเงื่อนไข" />
+            <input id="conditionChipId" class="form-input" placeholder="รหัสชิปต้นทาง (ทั้งหมด = เว้นว่าง)" />
+            <select id="conditionSensor" class="form-select">
+              <option value="temp">🌡️ อุณหภูมิ</option>
+              <option value="humid">💧 ความชื้นอากาศ</option>
+              <option value="soil">🌱 ความชื้นดิน</option>
+              <option value="lux">☀️ แสง</option>
+              <option value="rssi">📶 สัญญาณ WiFi</option>
+            </select>
+            <select id="conditionOperator" class="form-select">
+              <option value=">">มากกว่า (>)</option>
+              <option value="<">น้อยกว่า (<)</option>
+              <option value=">=">มากกว่าหรือเท่ากับ (>=)</option>
+              <option value="<=">น้อยกว่าหรือเท่ากับ (<=)</option>
+              <option value="==">เท่ากับ (==)</option>
+            </select>
+            <input id="conditionThreshold" class="form-input" placeholder="ค่าที่เทียบ" type="number" step="0.1" />
+            <input id="conditionTargetChip" class="form-input" placeholder="ชิปเป้าหมาย" />
+            <select id="conditionTargetChannel" class="form-select">
+              <!-- Options will be populated dynamically -->
+            </select>
+            <select id="conditionAction" class="form-select">
+              <option value="on">🟢 เปิด</option>
+              <option value="off">🔴 ปิด</option>
+            </select>
+          </div>
+          
+          <button id="addCondition" class="success-button" style="width: 100%; margin-bottom: 1rem;">
+            <span>⚙️</span>
+            <span>เพิ่มเงื่อนไข</span>
+          </button>
+
+          <!-- Paired Condition Creator -->
+          <div class="paired-condition-section">
+            <h4 class="paired-condition-title">🔄 สร้างเงื่อนไขคู่ (เปิด-ปิดอัตโนมัติ)</h4>
+            
+            <div class="form-grid cols-2" style="margin-bottom: 1rem;">
+              <input id="pairedConditionName" class="form-input" placeholder="ชื่อเงื่อนไขคู่ (เช่น ควบคุมอุณหภูมิ)" />
+              <input id="pairedConditionChipId" class="form-input" placeholder="รหัสชิปต้นทาง" />
+              <input id="pairedConditionTargetChip" class="form-input" placeholder="ชิปเป้าหมาย" />
+              <select id="pairedConditionTargetChannel" class="form-select">
+                <!-- Options will be populated dynamically -->
+              </select>
+            </div>
+            
+            <div class="condition-pair">
+              <!-- ON Condition -->
+              <div class="condition-on">
+                <h5 class="condition-header">🟢 เงื่อนไขเปิด</h5>
+                <select id="pairedOnSensor" class="form-select" style="margin-bottom: 0.5rem;">
+                  <option value="temp">🌡️ อุณหภูมิ</option>
+                  <option value="humid">💧 ความชื้นอากาศ</option>
+                  <option value="soil">🌱 ความชื้นดิน</option>
+                  <option value="lux">☀️ แสง</option>
+                </select>
+                <select id="pairedOnOperator" class="form-select" style="margin-bottom: 0.5rem;">
+                  <option value=">">มากกว่า (>)</option>
+                  <option value="<">น้อยกว่า (<)</option>
+                  <option value=">=">มากกว่าหรือเท่ากับ (>=)</option>
+                  <option value="<=">น้อยกว่าหรือเท่ากับ (<=)</option>
+                </select>
+                <input id="pairedOnThreshold" class="form-input" placeholder="ค่าสำหรับเปิด" type="number" step="0.1" />
+              </div>
+              
+              <!-- OFF Condition -->
+              <div class="condition-off">
+                <h5 class="condition-header">🔴 เงื่อนไขปิด</h5>
+                <select id="pairedOffSensor" class="form-select" style="margin-bottom: 0.5rem;">
+                  <option value="temp">🌡️ อุณหภูมิ</option>
+                  <option value="humid">💧 ความชื้นอากาศ</option>
+                  <option value="soil">🌱 ความชื้นดิน</option>
+                  <option value="lux">☀️ แสง</option>
+                </select>
+                <select id="pairedOffOperator" class="form-select" style="margin-bottom: 0.5rem;">
+                  <option value="<">น้อยกว่า (<)</option>
+                  <option value=">">มากกว่า (>)</option>
+                  <option value="<=">น้อยกว่าหรือเท่ากับ (<=)</option>
+                  <option value=">=">มากกว่าหรือเท่ากับ (>=)</option>
+                </select>
+                <input id="pairedOffThreshold" class="form-input" placeholder="ค่าสำหรับปิด" type="number" step="0.1" />
+              </div>
+            </div>
+            
+            <button id="addPairedCondition" class="success-button" style="width: 100%;">
+              <span>🔄</span>
+              <span>สร้างเงื่อนไขคู่</span>
+            </button>
+          </div>
+
+          <div id="conditionsList" class="management-list">
+            <!-- Conditions will be rendered here -->
+          </div>
+        </div>
+
+        <!-- Schedules Tab -->
+        <div id="schedules" class="tab-content">
+          <div class="card-header" style="border: none; padding: 0; margin-bottom: 1rem;">
+            <div class="card-icon">
+              <span>⏰</span>
+            </div>
+            <div>
+              <h3 class="card-title" style="font-size: 1.25rem;">ตารางเวลา</h3>
+              <div class="card-subtitle">ตั้งเวลาการทำงานอัตโนมัติ (Cron Format)</div>
+            </div>
+          </div>
+
+          <div class="form-grid cols-2" style="margin-bottom: 1rem;">
+            <input id="scheduleName" class="form-input" placeholder="ชื่อตารางเวลา" />
+            <input id="scheduleChipId" class="form-input" placeholder="รหัสชิป" />
+            <select id="scheduleChannel" class="form-select">
+              <!-- Options will be populated dynamically -->
+            </select>
+            <select id="scheduleAction" class="form-select">
+              <option value="on">เปิด</option>
+              <option value="off">ปิด</option>
+            </select>
+            <input id="scheduleCron" class="form-input" placeholder="เช่น: 0 8 * * * (8:00 น. ทุกวัน)" />
+            <div style="font-size: 0.75rem; color: var(--text-muted); grid-column: span 2;">
+              รูปแบบ: วินาที นาที ชั่วโมง วัน เดือน วันในสัปดาห์ | ตัวอย่าง: 0 */30 * * * * (ทุก 30 นาที)
+            </div>
+          </div>
+          <button id="addSchedule" class="success-button" style="width: 100%; margin-bottom: 1rem;">
+            <span>⏰</span>
+            <span>เพิ่มตารางเวลา</span>
+          </button>
+
+          <div id="schedulesList" class="management-list">
+            <!-- Schedules will be rendered here -->
+          </div>
+        </div>
+
+        <!-- Gauge Management Tab -->
+        <div id="gauges" class="tab-content">
+          <div class="card-header" style="border: none; padding: 0; margin-bottom: 1rem;">
+            <div class="card-icon">
+              <span>📊</span>
+            </div>
+            <div>
+              <h3 class="card-title" style="font-size: 1.25rem;">จัดการเกจวัด</h3>
+              <div class="card-subtitle">กำหนดเกจวัดสำหรับเซนเซอร์ต่างๆ แบบอิสระ</div>
+            </div>
+          </div>
+
+          <!-- Add Gauge Form -->
+          <div class="form-grid cols-2" style="margin-bottom: 1rem;">
+            <input id="gaugeName" class="form-input" placeholder="ชื่อเกจ (เช่น อุณหภูมิห้อง)" />
+            <input id="gaugeSensor" class="form-input" placeholder="Sensor Key (เช่น temp, humid)" />
+            <input id="gaugeUnit" class="form-input" placeholder="หน่วย (เช่น °C, %, lx)" />
+            <input id="gaugeIcon" class="form-input" placeholder="ไอคอน (emoji)" maxlength="2" />
+            <input id="gaugeMin" class="form-input" placeholder="ค่าต่ำสุด" type="number" step="any" />
+            <input id="gaugeMax" class="form-input" placeholder="ค่าสูงสุด" type="number" step="any" />
+            <input id="gaugeColor" class="form-input" placeholder="#FF0000" type="color" value="#0EA5E9" />
+            <select id="gaugeTransform" class="form-select">
+              <option value="">ไม่แปลงค่า</option>
+              <option value="wifi_strength">WiFi Signal Strength</option>
+              <option value="percentage">แปลงเป็นเปอร์เซ็นต์</option>
+              <option value="invert">กลับค่า (100-x)</option>
+            </select>
+          </div>
+          
+          <button id="addGauge" class="success-button" style="width: 100%; margin-bottom: 1rem;">
+            <span>➕</span>
+            <span>เพิ่มเกจ</span>
+          </button>
+
+          <div id="gaugesList" class="management-list">
+            <!-- Gauges list will be rendered here -->
+          </div>
+        </div>
+
+        <!-- Chart Management Tab -->
+        <div id="charts" class="tab-content">
+          <div class="card-header" style="border: none; padding: 0; margin-bottom: 1rem;">
+            <div class="card-icon">
+              <span>📈</span>
+            </div>
+            <div>
+              <h3 class="card-title" style="font-size: 1.25rem;">จัดการกราฟ</h3>
+              <div class="card-subtitle">กำหนดกราฟสำหรับแสดงข้อมูลแต่ละเซนเซอร์แบบอิสระ</div>
+            </div>
+          </div>
+
+          <!-- Add Chart Form -->
+          <div class="form-grid cols-2" style="margin-bottom: 1rem;">
+            <input id="chartName" class="form-input" placeholder="ชื่อกราฟ (เช่น กราฟอุณหภูมิ)" />
+            <input id="chartSensor" class="form-input" placeholder="Sensor Key (เช่น temp, humid)" />
+            <input id="chartUnit" class="form-input" placeholder="หน่วย (เช่น °C, %, lx)" />
+            <input id="chartIcon" class="form-input" placeholder="ไอคอน (emoji)" maxlength="2" />
+            <input id="chartColor" class="form-input" placeholder="#FF0000" type="color" value="#0EA5E9" />
+            <select id="chartType" class="form-select">
+              <option value="line">กราฟเส้น</option>
+              <option value="bar">กราฟแท่ง</option>
+              <option value="area">กราฟพื้นที่</option>
+            </select>
+          </div>
+          
+          <button id="addChart" class="success-button" style="width: 100%; margin-bottom: 1rem;">
+            <span>➕</span>
+            <span>เพิ่มกราฟ</span>
+          </button>
+
+          <div id="chartsList" class="management-list">
+            <!-- Charts list will be rendered here -->
+          </div>
+        </div>
+
+        <!-- System Config Tab -->
+        <div id="config" class="tab-content">
+          <div class="card-header" style="border: none; padding: 0; margin-bottom: 1rem;">
+            <div class="card-icon">
+              <span>⚙️</span>
+            </div>
+            <div>
+              <h3 class="card-title" style="font-size: 1.25rem;">ตั้งค่าระบบ</h3>
+              <div class="card-subtitle">ปรับค่าการทำงานของระบบแบบเรียลไทม์ (ไม่ต้องรีสตาร์ท)</div>
+            </div>
+          </div>
+
+          <!-- Offline Threshold Setting -->
+          <div class="config-section">
+            <h4 class="config-title">🔴 การตรวจจับอุปกรณ์ออฟไลน์</h4>
+            
+            <div class="form-grid cols-2" style="margin-bottom: 1.5rem;">
+              <div>
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">
+                  เวลาตรวจจับออฟไลน์ (มิลลิวินาที)
+                </label>
+                <input 
+                  id="offlineThresholdInput" 
+                  class="form-input" 
+                  type="number" 
+                  min="1000" 
+                  max="300000" 
+                  step="1000"
+                  placeholder="3000" 
+                />
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">
+                  ตั้งแต่ 1,000ms (1วิ) ถึง 300,000ms (5นาที)
+                </div>
+              </div>
+              
+              <div>
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: var(--text-primary);">
+                  ค่าปัจจุบัน
+                </label>
+                <div class="config-current-value">
+                  <div class="config-value-display" id="currentOfflineThreshold">
+                    3 วินาที
+                  </div>
+                  <div class="config-value-description">
+                    อุปกรณ์จะแสดงออฟไลน์หากไม่ได้รับข้อมุลเกินเวลานี้
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap;">
+              <button onclick="updateOfflineThreshold()" class="primary-button">
+                <span>💾</span>
+                <span>บันทึกการตั้งค่า</span>
+              </button>
+              <button onclick="resetToDefault()" class="danger-button">
+                <span>🔄</span>
+                <span>ค่าเริ่มต้น (3 วินาที)</span>
+              </button>
+            </div>
+
+            <!-- Quick Presets -->
+            <div>
+              <h5 style="margin-bottom: 1rem; color: var(--text-primary);">⚡ ค่าที่แนะนำ</h5>
+              <div class="config-presets">
+                <button onclick="setOfflineThreshold(1000)" class="preset-button">⚡ 1 วินาที (เร็วมาก)</button>
+                <button onclick="setOfflineThreshold(3000)" class="preset-button">🚀 3 วินาที (ปกติ)</button>
+                <button onclick="setOfflineThreshold(5000)" class="preset-button">⏱️ 5 วินาที (ปลอดภัย)</button>
+                <button onclick="setOfflineThreshold(10000)" class="preset-button">🐌 10 วินาที (ช้า)</button>
+                <button onclick="setOfflineThreshold(30000)" class="preset-button">🛡️ 30 วินาที (เซนเซอร์ช้า)</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- System Info -->
+          <div class="info-box">
+            <h4 class="info-box-title">ℹ️ ข้อมูลระบบ</h4>
+            <div class="info-box-content">
+              • การเปลี่ยนแปลงจะมีผลทันที ไม่ต้องรีสตาร์ทเซิร์ฟเวอร์<br>
+              • ค่าที่แนะนำคือ 1.5-2 เท่าของช่วงเวลาส่งข้อมูล<br>
+              • สำหรับ WiFi: 3-5 วินาที | LoRa/GSM: 30-60 วินาที<br>
+              • การตั้งค่าจะถูกบันทึกและใช้ร่วมกันทุกผู้ใช้<br>
+              • ค่าที่ต่ำเกินไปอาจทำให้แสดงออฟไลน์ผิดพลาด<br>
+              • ค่าที่สูงเกินไปจะทำให้ตรวจจับออฟไลน์ช้า
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Collapsible Live Log Section -->
+      <section class="card log-card" id="logCard">
+        <div class="card-header">
+          <div class="card-icon">
+            <span>📜</span>
+          </div>
+          <div>
+            <h2 class="card-title">บันทึกการทำงาน</h2>
+            <div class="card-subtitle">ติดตามเหตุการณ์แบบเรียลไทม์</div>
+          </div>
+        </div>
+        <button class="log-toggle" id="logToggle" title="ขยาย/ย่อ">
+          <span id="logToggleIcon">📖</span>
+        </button>
+        <div id="liveLog" class="log-container"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const API = location.origin;
+    const $ = (s) => document.querySelector(s);
+    const $$ = (s) => document.querySelectorAll(s);
+    
+    let devicesCache = new Map();
+    let chartData = {};
+    let charts = new Map();
+    let relayConfigs = [];
+    let customButtons = [];
+    let conditions = [];
+    let schedules = [];
+    let gaugeConfigs = [];
+    let chartConfigs = [];
+    let lastUpdateTime = null;
+    let logCollapsed = false;
+
+    // Dynamic config management
+    let currentConfig = {
+      deviceOfflineThreshold: 3000
+    };
+
+    // Device offline detection - will be updated from config
+    let OFFLINE_THRESHOLD = 3000;
+    const deviceOfflineTimers = new Map();
+
+    // Toast system
+    let toastTimer;
+    function showToast(message, type = 'info') {
+      clearTimeout(toastTimer);
+      const existingToast = $('.toast');
+      if (existingToast) existingToast.remove();
+      
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.textContent = message;
+      document.body.appendChild(toast);
+      
+      toastTimer = setTimeout(() => {
+        if (toast.parentNode) {
+          toast.remove();
+        }
+      }, 4000);
+    }
+
+    // Update last update time indicator
+    function updateLastUpdateIndicator() {
+      const badge = $('#lastUpdate span:last-child');
+      if (lastUpdateTime && badge) {
+        const now = new Date();
+        const diff = Math.floor((now - lastUpdateTime) / 1000);
+        
+        if (diff < 5) {
+          badge.textContent = 'เพิ่งอัปเดต';
+          badge.parentElement.className = 'badge connected';
+        } else if (diff < 30) {
+          badge.textContent = `${diff} วิที่แล้ว`;
+          badge.parentElement.className = 'badge info';
+        } else if (diff < 300) {
+          badge.textContent = `${Math.floor(diff/60)} นาทีที่แล้ว`;
+          badge.parentElement.className = 'badge disconnected';
+        } else {
+          badge.textContent = 'ไม่มีข้อมูล';
+          badge.parentElement.className = 'badge offline';
+        }
+      }
+    }
+
+    // Update device offline status
+    function updateDeviceOfflineStatus() {
+      const now = Date.now();
+      devicesCache.forEach((device, chipId) => {
+        const lastSeen = device.lastSeen ? new Date(device.lastSeen).getTime() : 0;
+        const timeSinceLastSeen = now - lastSeen;
+        const isOffline = timeSinceLastSeen > OFFLINE_THRESHOLD;
+        
+        const deviceElement = $(`#device-${chipId}`);
+        if (deviceElement) {
+          const statusElement = deviceElement.querySelector('.device-status');
+          const statusText = statusElement.querySelector('span:last-child');
+          
+          if (isOffline && !deviceElement.classList.contains('offline')) {
+            deviceElement.classList.add('offline');
+            statusElement.className = 'device-status offline';
+            statusText.textContent = 'ออฟไลน์';
+          } else if (!isOffline && deviceElement.classList.contains('offline')) {
+            deviceElement.classList.remove('offline');
+            statusElement.className = 'device-status';
+            statusText.textContent = 'ออนไลน์';
+          }
+        }
+      });
+    }
+
+    // Update timers every 5 seconds
+    setInterval(() => {
+      updateLastUpdateIndicator();
+      updateDeviceOfflineStatus();
+    }, 5000);
+
+    // Log toggle functionality
+    function toggleLog() {
+      const logCard = $('#logCard');
+      const toggleIcon = $('#logToggleIcon');
+      
+      logCollapsed = !logCollapsed;
+      
+      if (logCollapsed) {
+        logCard.classList.add('collapsed');
+        toggleIcon.textContent = '📕';
+      } else {
+        logCard.classList.remove('collapsed');
+        toggleIcon.textContent = '📖';
+      }
+    }
+
+    // ======== DYNAMIC CONFIG MANAGEMENT ========
+    // Fetch current config
+    async function fetchConfig() {
+      try {
+        const response = await fetch(`${API}/api/config`);
+        const config = await response.json();
+        currentConfig = config;
+        
+        // Update local OFFLINE_THRESHOLD
+        if (config.deviceOfflineThreshold) {
+          OFFLINE_THRESHOLD = config.deviceOfflineThreshold;
+          window.OFFLINE_THRESHOLD = config.deviceOfflineThreshold;
+        }
+        
+        updateConfigUI(config);
+      } catch (error) {
+        console.error('Failed to fetch config:', error);
+      }
+    }
+
+    // Update config
+    async function updateConfig(updates) {
+      try {
+        const response = await fetch(`${API}/api/config`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updates)
+        });
+        
+        if (response.ok) {
+          const result = await response.json();
+          currentConfig = result.newConfig;
+          
+          // Update local OFFLINE_THRESHOLD
+          if (updates.deviceOfflineThreshold) {
+            OFFLINE_THRESHOLD = updates.deviceOfflineThreshold;
+            window.OFFLINE_THRESHOLD = updates.deviceOfflineThreshold;
+          }
+          
+          showToast('ปรับค่าคอนฟิกสำเร็จ (ไม่ต้องรีสตาร์ท)', 'success');
+          updateConfigUI(result.newConfig);
+        } else {
+          const error = await response.json();
+          showToast(error.error || 'ไม่สามารถปรับค่าคอนฟิกได้', 'error');
+        }
+      } catch (error) {
+        console.error('Failed to update config:', error);
+        showToast('เกิดข้อผิดพลาดในการปรับค่าคอนฟิก', 'error');
+      }
+    }
+
+    // Update config UI elements
+    function updateConfigUI(config) {
+      const offlineInput = $('#offlineThresholdInput');
+      if (offlineInput) {
+        offlineInput.value = config.deviceOfflineThreshold;
+      }
+      
+      const currentValueSpan = $('#currentOfflineThreshold');
+      if (currentValueSpan) {
+        currentValueSpan.textContent = `${config.deviceOfflineThreshold / 1000} วินาที`;
+      }
+    }
+
+    // Handle SSE config changes
+    function handleConfigChange(data) {
+      currentConfig = data.newConfig;
+      
+      // Update local threshold
+      if (data.newConfig.deviceOfflineThreshold) {
+        OFFLINE_THRESHOLD = data.newConfig.deviceOfflineThreshold;
+        window.OFFLINE_THRESHOLD = data.newConfig.deviceOfflineThreshold;
+      }
+      
+      updateConfigUI(data.newConfig);
+      showToast(`คอนฟิกถูกปรับโดยผู้ใช้อื่น: Offline = ${data.newConfig.deviceOfflineThreshold / 1000}s`, 'info');
+    }
+
+    // Config management functions
+    async function updateOfflineThreshold() {
+      const input = $('#offlineThresholdInput');
+      const value = parseInt(input.value);
+      
+      if (!value || value < 1000 || value > 300000) {
+        showToast('กรุณาใส่ค่าระหว่าง 1,000 - 300,000 มิลลิวินาที', 'warning');
+        return;
+      }
+      
+      await updateConfig({ deviceOfflineThreshold: value });
+    }
+
+    function setOfflineThreshold(value) {
+      $('#offlineThresholdInput').value = value;
+      updateConfig({ deviceOfflineThreshold: value });
+    }
+
+    function resetToDefault() {
+      setOfflineThreshold(3000);
+    }
+
+    // Transform gauge values
+    function transformGaugeValue(value, transform, min, max) {
+      if (!transform) return value;
+      
+      switch (transform) {
+        case 'wifi_strength':
+          // Convert RSSI to percentage (assuming -100 to -30 dBm range)
+          return Math.max(0, Math.min(100, 100 + value));
+        case 'percentage':
+          // Convert to percentage based on min/max
+          return Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
+        case 'invert':
+          // Invert the value (100 - x for percentage)
+          return max - value;
+        default:
+          return value;
+      }
+    }
+
+    // Optimized gauge update function
+    function updateGaugeValue(container, value, max, unit, rawValue, forceUpdate = false) {
+      const percentage = Math.min(Math.max(value / max, 0), 1);
+      const circumference = 2 * Math.PI * 65; // radius = 65
+      const strokeDasharray = circumference * percentage;
+      
+      const gaugeFill = container.querySelector('.gauge-fill');
+      const gaugeValueText = container.querySelector('.gauge-value');
+      
+      // Get current values to check if update is needed
+      const currentDashArray = gaugeFill?.style.strokeDasharray || '';
+      const currentText = gaugeValueText?.textContent || '';
+      const newText = `${rawValue || 0}${unit}`;
+      const newDashArray = `${strokeDasharray} ${circumference}`;
+      
+      // Only update if values actually changed or force update
+      if (forceUpdate || currentDashArray !== newDashArray || !currentText.includes(String(rawValue))) {
+        // Add visual feedback
+        container.classList.add('gauge-updated');
+        setTimeout(() => container.classList.remove('gauge-updated'), 800);
+        
+        if (gaugeFill) {
+          gaugeFill.style.strokeDasharray = newDashArray;
+        }
+        
+        if (gaugeValueText) {
+          gaugeValueText.innerHTML = `${rawValue || 0}<span class="gauge-unit">${unit}</span>`;
+          gaugeValueText.classList.add('value-updated');
+          setTimeout(() => gaugeValueText.classList.remove('value-updated'), 1000);
+        }
+      }
+    }
+
+    // Optimized gauge creation function
+    function createGauge(container, value, max, unit, label, color = '#0EA5E9') {
+      const percentage = Math.min(Math.max(value / max, 0), 1);
+      const circumference = 2 * Math.PI * 65; // radius = 65
+      const strokeDasharray = circumference * percentage;
+      
+      container.innerHTML = `
+        <svg class="gauge-svg" viewBox="0 0 140 140">
+          <circle class="gauge-bg" cx="70" cy="70" r="65"></circle>
+          <circle class="gauge-fill" cx="70" cy="70" r="65" 
+                  style="stroke: ${color}; stroke-dasharray: ${strokeDasharray} ${circumference};">
+          </circle>
+        </svg>
+        <div class="gauge-text">
+          <div class="gauge-value">${value || 0}<span class="gauge-unit">${unit}</span></div>
+          <div class="gauge-label">${label}</div>
+        </div>
+      `;
+      
+      // Add data attribute for change detection
+      container.dataset.lastValue = value;
+    }
+
+    // Enhanced chart creation function
+    function createChart(canvasId, chipId, sensor, label, color = '#0EA5E9', chartType = 'line') {
+      const ctx = document.getElementById(canvasId);
+      if (!ctx) return null;
+
+      const data = chartData[chipId] || [];
+      const chartDataPoints = data.slice(-20).map(d => ({
+        x: new Date(d.timestamp),
+        y: d[sensor] || 0
+      }));
+
+      // Configure chart based on type
+      let chartConfig = {
+        type: chartType,
+        data: {
+          datasets: [{
+            label,
+            data: chartDataPoints,
+            borderColor: color,
+            backgroundColor: color + (chartType === 'area' ? '40' : '20'),
+            borderWidth: 2,
+            fill: chartType === 'area',
+            tension: chartType === 'line' ? 0.4 : 0,
+            pointRadius: 2,
+            pointHoverRadius: 6,
+            pointBackgroundColor: color,
+            pointBorderColor: '#fff',
+            pointBorderWidth: 2,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: {
+            duration: 300
+          },
+          plugins: {
+            legend: {
+              display: true,
+              labels: {
+                color: '#9CA3AF',
+                usePointStyle: true
+              }
+            }
+          },
+          scales: {
+            x: {
+              type: 'time',
+              time: {
+                displayFormats: {
+                  minute: 'HH:mm',
+                  hour: 'HH:mm'
+                }
+              },
+              grid: {
+                color: '#374151'
+              },
+              ticks: {
+                color: '#9CA3AF',
+                maxTicksLimit: 6
+              }
+            },
+            y: {
+              grid: {
+                color: '#374151'
+              },
+              ticks: {
+                color: '#9CA3AF'
+              }
+            }
+          },
+          interaction: {
+            intersect: false,
+            mode: 'index'
+          }
+        }
+      };
+
+      const chart = new Chart(ctx, chartConfig);
+      return chart;
+    }
+
+    // Initialize device components (gauges and charts)
+    function initializeDeviceComponents(chipId, device) {
+      const telemetry = device.telemetry || {};
+      
+      // Create gauges based on config
+      const enabledGauges = gaugeConfigs.filter(g => g.enabled);
+      enabledGauges.forEach(gauge => {
+        const gaugeElement = $(`#gauge-${chipId}-${gauge.sensor}`);
+        if (gaugeElement && telemetry[gauge.sensor] !== undefined) {
+          let value = telemetry[gauge.sensor];
+          
+          // Apply transformation
+          if (gauge.transform) {
+            value = transformGaugeValue(value, gauge.transform, gauge.min, gauge.max);
+          }
+          
+          createGauge(gaugeElement, value, gauge.max, gauge.unit, gauge.name, gauge.color);
+        }
+      });
+
+      // Create charts based on config
+      const enabledCharts = chartConfigs.filter(c => c.enabled);
+      enabledCharts.forEach(chartConfig => {
+        const chart = createChart(`chart-${chipId}-${chartConfig.sensor}`, chipId, chartConfig.sensor, 
+          `${chartConfig.name} (${chartConfig.unit})`, chartConfig.color, chartConfig.chartType);
+        if (chart) {
+          charts.set(`${chipId}-${chartConfig.sensor}`, chart);
+        }
+      });
+    }
+
+    // Device card creation
+    function createDeviceCard(chipId, device) {
+      const telemetry = device.telemetry || {};
+      const relays = device.relays || {};
+      const lastSeen = device.lastSeen ? 
+        new Date(device.lastSeen).toLocaleString('th-TH', {
+          year: 'numeric', month: 'short', day: 'numeric',
+          hour: '2-digit', minute: '2-digit', second: '2-digit'
+        }) : '-';
+
+      // Use enabled gauge configs
+      const enabledGauges = gaugeConfigs.filter(g => g.enabled);
+      
+      // Use enabled chart configs
+      const enabledCharts = chartConfigs.filter(c => c.enabled);
+
+      // Use enabled relay configs
+      const enabledRelays = relayConfigs.filter(r => r.enabled);
+
+      // Check if device is offline
+      const now = Date.now();
+      const lastSeenTime = device.lastSeen ? new Date(device.lastSeen).getTime() : 0;
+      const isOffline = (now - lastSeenTime) > OFFLINE_THRESHOLD;
+
+      return `
+        <div class="device-card ${isOffline ? 'offline' : ''}" id="device-${chipId}">
+          <div class="device-header">
+            <div class="chip-info">
+              <div>
+                <div class="chip-id data-fresh">${chipId}</div>
+                <div class="last-seen" id="last-seen-${chipId}">อัปเดตล่าสุด: ${lastSeen}</div>
+              </div>
+            </div>
+            <div class="device-status ${isOffline ? 'offline' : ''}">
+              <div class="status-dot"></div>
+              <span>${isOffline ? 'ออฟไลน์' : 'ออนไลน์'}</span>
+            </div>
+          </div>
+          
+          <div class="gauges-container">
+            ${enabledGauges.map(gauge => `
+              <div>
+                <div class="gauge" id="gauge-${chipId}-${gauge.sensor}"></div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="charts-container">
+            ${enabledCharts.map(chart => `
+              <div class="chart-container">
+                <canvas id="chart-${chipId}-${chart.sensor}"></canvas>
+              </div>
+            `).join('')}
+          </div>
+          
+          <div class="device-controls">
+            ${enabledRelays.map(relay => {
+              const isOn = String(relays[relay.channel] || 'off') === 'on';
+              return `
+                <button 
+                  class="relay-button ${isOn ? 'on' : 'off'}"
+                  data-chip="${chipId}" 
+                  data-channel="${relay.channel}" 
+                  data-action="${isOn ? 'off' : 'on'}"
+                  data-relay-id="${relay.id}"
+                  title="${relay.name}${relay.type === 'rs485' ? ` (RS485:${relay.address})` : ''}"
+                  ${isOffline ? 'disabled' : ''}
+                >
+                  <span>${relay.icon || '🔘'}</span>
+                  ${relay.type === 'rs485' ? '<span class="rs485-indicator"></span>' : ''}
+                  <span class="relay-text">${relay.name}: ${isOn ? 'เปิด' : 'ปิด'}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // OPTIMIZED: Update only changed values
+    function updateSingleDevice(chipId, data) {
+      const prev = devicesCache.get(chipId) || { telemetry: {}, relays: {} };
+      const updated = {
+        ...prev,
+        telemetry: { ...(prev.telemetry || {}), ...(data.telemetry || data.data || {}) },
+        relays: { ...(prev.relays || {}), ...(data.relays || {}) },
+        lastSeen: data.lastSeen || new Date().toISOString()
+      };
+      
+      devicesCache.set(chipId, updated);
+      
+      const deviceElement = $(`#device-${chipId}`);
+      if (deviceElement) {
+        // OPTIMIZED: Update specific values instead of recreating entire card
+        updateDeviceValues(chipId, updated, prev);
+      } else {
+        // New device - create new card
+        $('#devicesGrid').insertAdjacentHTML('afterbegin', createDeviceCard(chipId, updated));
+        $('#deviceCount span:last-child').textContent = `${devicesCache.size} อุปกรณ์`;
+        setTimeout(() => initializeDeviceComponents(chipId, updated), 100);
+      }
+    }
+
+    // NEW: Selective update function - only updates changed values
+    function updateDeviceValues(chipId, updated, prev) {
+      const telemetry = updated.telemetry || {};
+      const prevTelemetry = prev.telemetry || {};
+      const deviceElement = $(`#device-${chipId}`);
+      
+      if (!deviceElement) return;
+
+      // Track if any data changed
+      let hasChanges = false;
+      
+      // Update gauges only if values changed (using dynamic config)
+      const enabledGauges = gaugeConfigs.filter(g => g.enabled);
+      enabledGauges.forEach(gauge => {
+        const currentValue = telemetry[gauge.sensor];
+        const prevValue = prevTelemetry[gauge.sensor];
+        
+        // Only update if value actually changed
+        if (currentValue !== prevValue && currentValue !== undefined) {
+          hasChanges = true;
+          const gaugeElement = $(`#gauge-${chipId}-${gauge.sensor}`);
+          if (gaugeElement) {
+            let value = currentValue;
+            
+            // Apply transformation
+            if (gauge.transform) {
+              value = transformGaugeValue(value, gauge.transform, gauge.min, gauge.max);
+            }
+            
+            updateGaugeValue(gaugeElement, value, gauge.max, gauge.unit, currentValue);
+          }
+        }
+      });
+
+      // Update charts only if values changed (using dynamic config)
+      const enabledCharts = chartConfigs.filter(c => c.enabled);
+      enabledCharts.forEach(chartConfig => {
+        const currentValue = telemetry[chartConfig.sensor];
+        const prevValue = prevTelemetry[chartConfig.sensor];
+        
+        if (currentValue !== prevValue && currentValue !== undefined) {
+          const chart = charts.get(`${chipId}-${chartConfig.sensor}`);
+          if (chart && chartData[chipId]) {
+            const chartDataPoints = chartData[chipId].slice(-20).map(d => ({
+              x: new Date(d.timestamp),
+              y: d[chartConfig.sensor] || 0
+            }));
+            chart.data.datasets[0].data = chartDataPoints;
+            chart.update('none');
+          }
+        }
+      });
+
+      // Update last seen time
+      const lastSeenElement = $(`#last-seen-${chipId}`);
+      if (lastSeenElement && updated.lastSeen !== prev.lastSeen) {
+        lastSeenElement.textContent = `อัปเดตล่าสุด: ${new Date(updated.lastSeen).toLocaleString('th-TH')}`;
+      }
+
+      // Update device status (online/offline)
+      const now = Date.now();
+      const lastSeenTime = new Date(updated.lastSeen).getTime();
+      const isOffline = (now - lastSeenTime) > OFFLINE_THRESHOLD;
+      
+      const statusElement = deviceElement.querySelector('.device-status');
+      const statusText = statusElement.querySelector('span:last-child');
+      
+      if (isOffline && !deviceElement.classList.contains('offline')) {
+        deviceElement.classList.add('offline');
+        statusElement.className = 'device-status offline';
+        statusText.textContent = 'ออฟไลน์';
+        // Disable all relay buttons
+        deviceElement.querySelectorAll('.relay-button').forEach(btn => btn.disabled = true);
+      } else if (!isOffline && deviceElement.classList.contains('offline')) {
+        deviceElement.classList.remove('offline');
+        statusElement.className = 'device-status';
+        statusText.textContent = 'ออนไลน์';
+        // Enable all relay buttons
+        deviceElement.querySelectorAll('.relay-button').forEach(btn => btn.disabled = false);
+      }
+
+      // Update relay buttons only if states changed
+      Object.keys(updated.relays).forEach(channel => {
+        const currentState = String(updated.relays[channel] || 'off');
+        const prevState = String((prev.relays || {})[channel] || 'off');
+        
+        if (currentState !== prevState) {
+          hasChanges = true;
+                    const button = deviceElement.querySelector(`[data-channel="${channel}"]`);
+          if (button) {
+            const isOn = currentState === 'on';
+            const relay = relayConfigs.find(r => r.channel === channel);
+            
+            // Add state change animation
+            button.classList.add('relay-state-changed');
+            setTimeout(() => button.classList.remove('relay-state-changed'), 1000);
+            
+            button.className = `relay-button ${isOn ? 'on' : 'off'}`;
+            button.dataset.action = isOn ? 'off' : 'on';
+            
+            const textSpan = button.querySelector('.relay-text');
+            if (textSpan && relay) {
+              textSpan.textContent = `${relay.name}: ${isOn ? 'เปิด' : 'ปิด'}`;
+            }
+          }
+        }
+      });
+
+      // Add device update animation if any data changed
+      if (hasChanges) {
+        deviceElement.classList.add('device-updated');
+        setTimeout(() => deviceElement.classList.remove('device-updated'), 600);
+        
+        // Update global last update time
+        lastUpdateTime = new Date();
+        updateLastUpdateIndicator();
+      }
+    }
+
+    // Render all devices
+    function renderAllDevices(devices) {
+      const container = $('#devicesGrid');
+      const entries = Object.entries(devices || {});
+      
+      $('#deviceCount span:last-child').textContent = `${entries.length} อุปกรณ์`;
+      
+      if (entries.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="icon">📱</div>
+            <div class="title">ไม่พบอุปกรณ์</div>
+            <div class="subtitle">รอการเชื่อมต่อจากเซนเซอร์...</div>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = entries
+        .map(([chipId, device]) => createDeviceCard(chipId, device))
+        .join('');
+
+      // Initialize components for each device
+      entries.forEach(([chipId, device]) => {
+        setTimeout(() => initializeDeviceComponents(chipId, device), 100);
+      });
+    }
+
+    // Tab system
+    $$('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        const tabId = tab.dataset.tab;
+        
+        // Remove active class from all tabs and contents
+        $$('.tab').forEach(t => t.classList.remove('active'));
+        $$('.tab-content').forEach(c => c.classList.remove('active'));
+        
+        // Add active class to clicked tab and corresponding content
+        tab.classList.add('active');
+        $(`#${tabId}`).classList.add('active');
+      });
+    });
+
+    // API functions
+    async function fetchDevices() {
+      try {
+        const response = await fetch(`${API}/api/state`);
+        const data = await response.json();
+        
+        // Update relay configs if available
+        if (data.relayConfigs) {
+          relayConfigs = data.relayConfigs;
+          updateRelayDropdowns();
+        }
+        
+        renderAllDevices(data.devices);
+        
+        Object.entries(data.devices || {}).forEach(([chipId, device]) => {
+          devicesCache.set(chipId, device);
+        });
+      } catch (error) {
+        console.error('Failed to fetch devices:', error);
+        showToast('ไม่สามารถโหลดข้อมูลอุปกรณ์ได้', 'error');
+      }
+    }
+
+    async function fetchChartData() {
+      try {
+        const response = await fetch(`${API}/api/chart-data`);
+        const data = await response.json();
+        chartData = data;
+      } catch (error) {
+        console.error('Failed to fetch chart data:', error);
+      }
+    }
+
+    async function sendCommand(chipId, channel, action) {
+      try {
+        const response = await fetch(`${API}/api/cmd`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chipId, channel, action })
+        });
+        
+        if (response.ok) {
+          const relay = relayConfigs.find(r => r.channel === channel);
+          const relayName = relay ? relay.name : channel;
+          showToast(`ส่งคำสั่ง ${relayName} ${action === 'on' ? 'เปิด' : 'ปิด'} ไปยัง ${chipId} แล้ว`, 'success');
+        } else {
+          throw new Error('Failed to send command');
+        }
+      } catch (error) {
+        console.error('Failed to send command:', error);
+        showToast('ไม่สามารถส่งคำสั่งได้', 'error');
+        throw error; // Re-throw for button error handling
+      }
+    }
+
+    // ======== GAUGE MANAGEMENT ========
+    async function fetchGauges() {
+      try {
+        const response = await fetch(`${API}/api/gauges`);
+        gaugeConfigs = await response.json();
+        gaugeConfigs.sort((a, b) => (a.order || 0) - (b.order || 0));
+        renderGaugesList();
+        updateDeviceGauges(); // Update all device gauges
+      } catch (error) {
+        console.error('Failed to fetch gauges:', error);
+      }
+    }
+
+    function renderGaugesList() {
+      const container = $('#gaugesList');
+      if (gaugeConfigs.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="icon">📊</div>
+            <div class="title">ยังไม่มีเกจกำหนดเอง</div>
+            <div class="subtitle">เพิ่มเกจเพื่อแสดงค่าเซนเซอร์ตามต้องการ</div>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = gaugeConfigs.map(gauge => `
+        <div class="list-item" draggable="true" data-gauge-id="${gauge.id}">
+          <div class="list-item-info">
+            <div class="list-item-title">
+              ${gauge.icon || '📊'} ${gauge.name}
+              <span style="background: ${gauge.color}; color: white; padding: 0.2rem 0.5rem; border-radius: 0.5rem; font-size: 0.7rem; margin-left: 0.5rem;">
+                ${gauge.color}
+              </span>
+            </div>
+            <div class="list-item-subtitle">
+              ${gauge.sensor} | ${gauge.min}-${gauge.max}${gauge.unit}
+              ${gauge.transform ? ` | Transform: ${gauge.transform}` : ''}
+              ${gauge.enabled ? ' | 🟢 เปิดใช้งาน' : ' | 🔴 ปิดใช้งาน'}
+            </div>
+          </div>
+          <div class="list-item-actions">
+            <button class="icon-button" onclick="toggleGauge('${gauge.id}', ${!gauge.enabled})" title="${gauge.enabled ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}">
+              <span>${gauge.enabled ? '⏸️' : '▶️'}</span>
+            </button>
+            <button class="icon-button" onclick="editGauge('${gauge.id}')" title="แก้ไข">
+              <span>✏️</span>
+            </button>
+            <button class="icon-button danger" onclick="deleteGauge('${gauge.id}')" title="ลบเกจ">
+              <span>🗑️</span>
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      // Make sortable
+      makeSortable(container, 'gauge');
+    }
+
+    async function addGauge() {
+      const name = $('#gaugeName').value.trim();
+      const sensor = $('#gaugeSensor').value.trim();
+      const unit = $('#gaugeUnit').value.trim();
+      const icon = $('#gaugeIcon').value.trim() || '📊';
+      const min = parseFloat($('#gaugeMin').value);
+      const max = parseFloat($('#gaugeMax').value);
+      const color = $('#gaugeColor').value;
+      const transform = $('#gaugeTransform').value || null;
+
+      if (!name || !sensor || !unit || isNaN(min) || isNaN(max)) {
+        showToast('กรุณากรอกข้อมูลให้ครบถ้วน', 'warning');
+        return;
+      }
+
+      if (min >= max) {
+        showToast('ค่าต่ำสุดต้องน้อยกว่าค่าสูงสุด', 'warning');
+        return;
+      }
+
+      if (!/^[a-zA-Z0-9_]+$/.test(sensor)) {
+        showToast('Sensor key ต้องเป็นตัวอักษร ตัวเลข และ _ เท่านั้น', 'warning');
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API}/api/gauges`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, sensor, unit, icon, min, max, color, transform })
+        });
+
+        if (response.ok) {
+          showToast('เพิ่มเกจสำเร็จ', 'success');
+          // Clear form
+          ['#gaugeName', '#gaugeSensor', '#gaugeUnit', '#gaugeIcon', '#gaugeMin', '#gaugeMax'].forEach(id => {
+            $(id).value = '';
+          });
+          $('#gaugeColor').value = '#0EA5E9';
+          $('#gaugeTransform').value = '';
+          fetchGauges();
+        } else {
+          const error = await response.json();
+          showToast(error.error || 'ไม่สามารถเพิ่มเกจได้', 'error');
+        }
+      } catch (error) {
+        console.error('Failed to add gauge:', error);
+        showToast('ไม่สามารถเพิ่มเกจได้', 'error');
+      }
+    }
+
+    async function toggleGauge(id, enabled) {
+      try {
+        const response = await fetch(`${API}/api/gauges/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled })
+        });
+
+        if (response.ok) {
+          showToast(`${enabled ? 'เปิด' : 'ปิด'}ใช้งานเกจแล้ว`, 'success');
+          fetchGauges();
+        }
+      } catch (error) {
+        console.error('Failed to toggle gauge:', error);
+        showToast('ไม่สามารถเปลี่ยนสถานะได้', 'error');
+      }
+    }
+
+    function editGauge(id) {
+      const gauge = gaugeConfigs.find(g => g.id === id);
+      if (!gauge) return;
+      
+      // Fill form with current values
+      $('#gaugeName').value = gauge.name;
+      $('#gaugeSensor').value = gauge.sensor;
+      $('#gaugeUnit').value = gauge.unit;
+      $('#gaugeIcon').value = gauge.icon;
+      $('#gaugeMin').value = gauge.min;
+      $('#gaugeMax').value = gauge.max;
+      $('#gaugeColor').value = gauge.color;
+      $('#gaugeTransform').value = gauge.transform || '';
+      
+      // Change button to update mode
+      const addButton = $('#addGauge');
+      addButton.innerHTML = '<span>💾</span><span>อัปเดตเกจ</span>';
+      addButton.onclick = () => updateGauge(id);
+    }
+
+    async function updateGauge(id) {
+      const name = $('#gaugeName').value.trim();
+      const sensor = $('#gaugeSensor').value.trim();
+      const unit = $('#gaugeUnit').value.trim();
+      const icon = $('#gaugeIcon').value.trim() || '📊';
+      const min = parseFloat($('#gaugeMin').value);
+      const max = parseFloat($('#gaugeMax').value);
+      const color = $('#gaugeColor').value;
+      const transform = $('#gaugeTransform').value || null;
+
+      if (!name || !sensor || !unit || isNaN(min) || isNaN(max)) {
+        showToast('กรุณากรอกข้อมูลให้ครบถ้วน', 'warning');
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API}/api/gauges/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, sensor, unit, icon, min, max, color, transform })
+        });
+
+        if (response.ok) {
+          showToast('อัปเดตเกจสำเร็จ', 'success');
+          resetGaugeForm();
+          fetchGauges();
+        } else {
+          const error = await response.json();
+          showToast(error.error || 'ไม่สามารถอัปเดตเกจได้', 'error');
+        }
+      } catch (error) {
+        console.error('Failed to update gauge:', error);
+        showToast('ไม่สามารถอัปเดตเกจได้', 'error');
+      }
+    }
+
+    async function deleteGauge(id) {
+      const gauge = gaugeConfigs.find(g => g.id === id);
+      if (!gauge) return;
+      
+      if (!confirm(`คุณต้องการลบเกจ "${gauge.name}" หรือไม่?`)) return;
+      
+      try {
+        const response = await fetch(`${API}/api/gauges/${id}`, {
+          method: 'DELETE'
+        });
+
+        if (response.ok) {
+          showToast('ลบเกจสำเร็จ', 'success');
+          fetchGauges();
+        }
+      } catch (error) {
+        console.error('Failed to delete gauge:', error);
+        showToast('ไม่สามารถลบเกจได้', 'error');
+      }
+    }
+
+    function resetGaugeForm() {
+      ['#gaugeName', '#gaugeSensor', '#gaugeUnit', '#gaugeIcon', '#gaugeMin', '#gaugeMax'].forEach(id => {
+        $(id).value = '';
+      });
+      $('#gaugeColor').value = '#0EA5E9';
+      $('#gaugeTransform').value = '';
+      
+      const addButton = $('#addGauge');
+      addButton.innerHTML = '<span>➕</span><span>เพิ่มเกจ</span>';
+      addButton.onclick = addGauge;
+    }
+
+    // ======== CHART MANAGEMENT ========
+    async function fetchCharts() {
+      try {
+        const response = await fetch(`${API}/api/charts`);
+        chartConfigs = await response.json();
+        chartConfigs.sort((a, b) => (a.order || 0) - (b.order || 0));
+        renderChartsList();
+        updateDeviceCharts(); // Update all device charts
+      } catch (error) {
+        console.error('Failed to fetch charts:', error);
+      }
+    }
+
+    function renderChartsList() {
+      const container = $('#chartsList');
+      if (chartConfigs.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="icon">📈</div>
+            <div class="title">ยังไม่มีกราฟกำหนดเอง</div>
+            <div class="subtitle">เพิ่มกราฟเพื่อแสดงข้อมูลเซนเซอร์แบบละเอียด</div>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = chartConfigs.map(chart => `
+        <div class="list-item" draggable="true" data-chart-id="${chart.id}">
+          <div class="list-item-info">
+            <div class="list-item-title">
+              ${chart.icon || '📈'} ${chart.name}
+              <span style="background: ${chart.color}; color: white; padding: 0.2rem 0.5rem; border-radius: 0.5rem; font-size: 0.7rem; margin-left: 0.5rem;">
+                ${chart.chartType}
+              </span>
+            </div>
+            <div class="list-item-subtitle">
+              ${chart.sensor} | ${chart.unit} | ${chart.chartType}
+              ${chart.enabled ? ' | 🟢 เปิดใช้งาน' : ' | 🔴 ปิดใช้งาน'}
+            </div>
+          </div>
+          <div class="list-item-actions">
+            <button class="icon-button" onclick="toggleChart('${chart.id}', ${!chart.enabled})" title="${chart.enabled ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}">
+              <span>${chart.enabled ? '⏸️' : '▶️'}</span>
+            </button>
+            <button class="icon-button" onclick="editChart('${chart.id}')" title="แก้ไข">
+              <span>✏️</span>
+            </button>
+            <button class="icon-button danger" onclick="deleteChart('${chart.id}')" title="ลบกราฟ">
+              <span>🗑️</span>
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      makeSortable(container, 'chart');
+    }
+
+    async function addChart() {
+      const name = $('#chartName').value.trim();
+      const sensor = $('#chartSensor').value.trim();
+      const unit = $('#chartUnit').value.trim();
+      const icon = $('#chartIcon').value.trim() || '📈';
+      const color = $('#chartColor').value;
+      const chartType = $('#chartType').value;
+
+      if (!name || !sensor || !unit) {
+        showToast('กรุณากรอกข้อมูลให้ครบถ้วน', 'warning');
+        return;
+      }
+
+      if (!/^[a-zA-Z0-9_]+$/.test(sensor)) {
+        showToast('Sensor key ต้องเป็นตัวอักษร ตัวเลข และ _ เท่านั้น', 'warning');
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API}/api/charts`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, sensor, unit, icon, color, chartType })
+        });
+
+        if (response.ok) {
+          showToast('เพิ่มกราฟสำเร็จ', 'success');
+          resetChartForm();
+          fetchCharts();
+        } else {
+          const error = await response.json();
+          showToast(error.error || 'ไม่สามารถเพิ่มกราฟได้', 'error');
+        }
+      } catch (error) {
+        console.error('Failed to add chart:', error);
+        showToast('ไม่สามารถเพิ่มกราฟได้', 'error');
+      }
+    }
+
+    async function toggleChart(id, enabled) {
+      try {
+        const response = await fetch(`${API}/api/charts/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled })
+        });
+
+        if (response.ok) {
+          showToast(`${enabled ? 'เปิด' : 'ปิด'}ใช้งานกราฟแล้ว`, 'success');
+          fetchCharts();
+        }
+      } catch (error) {
+        console.error('Failed to toggle chart:', error);
+        showToast('ไม่สามารถเปลี่ยนสถานะได้', 'error');
+      }
+    }
+
+    function editChart(id) {
+      const chart = chartConfigs.find(c => c.id === id);
+      if (!chart) return;
+      
+      // Fill form with current values
+      $('#chartName').value = chart.name;
+      $('#chartSensor').value = chart.sensor;
+      $('#chartUnit').value = chart.unit;
+      $('#chartIcon').value = chart.icon;
+      $('#chartColor').value = chart.color;
+      $('#chartType').value = chart.chartType;
+      
+      // Change button to update mode
+      const addButton = $('#addChart');
+      addButton.innerHTML = '<span>💾</span><span>อัปเดตกราฟ</span>';
+      addButton.onclick = () => updateChart(id);
+    }
+
+    async function updateChart(id) {
+      const name = $('#chartName').value.trim();
+      const sensor = $('#chartSensor').value.trim();
+      const unit = $('#chartUnit').value.trim();
+      const icon = $('#chartIcon').value.trim() || '📈';
+      const color = $('#chartColor').value;
+      const chartType = $('#chartType').value;
+
+      if (!name || !sensor || !unit) {
+        showToast('กรุณากรอกข้อมูลให้ครบถ้วน', 'warning');
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API}/api/charts/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, sensor, unit, icon, color, chartType })
+        });
+
+        if (response.ok) {
+          showToast('อัปเดตกราฟสำเร็จ', 'success');
+          resetChartForm();
+          fetchCharts();
+        } else {
+          const error = await response.json();
+          showToast(error.error || 'ไม่สามารถอัปเดตกราฟได้', 'error');
+        }
+      } catch (error) {
+        console.error('Failed to update chart:', error);
+        showToast('ไม่สามารถอัปเดตกราฟได้', 'error');
+      }
+    }
+
+    async function deleteChart(id) {
+      const chart = chartConfigs.find(c => c.id === id);
+      if (!chart) return;
+      
+      if (!confirm(`คุณต้องการลบกราฟ "${chart.name}" หรือไม่?`)) return;
+      
+      try {
+        const response = await fetch(`${API}/api/charts/${id}`, {
+          method: 'DELETE'
+        });
+
+        if (response.ok) {
+          showToast('ลบกราฟสำเร็จ', 'success');
+          fetchCharts();
+        }
+      } catch (error) {
+        console.error('Failed to delete chart:', error);
+        showToast('ไม่สามารถลบกราฟได้', 'error');
+      }
+    }
+
+    function resetChartForm() {
+      ['#chartName', '#chartSensor', '#chartUnit', '#chartIcon'].forEach(id => {
+        $(id).value = '';
+      });
+      $('#chartColor').value = '#0EA5E9';
+      $('#chartType').value = 'line';
+      
+      const addButton = $('#addChart');
+      addButton.innerHTML = '<span>➕</span><span>เพิ่มกราฟ</span>';
+      addButton.onclick = addChart;
+    }
+
+    // Drag and drop for reordering
+    function makeSortable(container, type) {
+      let draggedElement = null;
+      
+      container.addEventListener('dragstart', (e) => {
+        draggedElement = e.target.closest('.list-item');
+        if (draggedElement) {
+          draggedElement.classList.add('dragging');
+          e.dataTransfer.effectAllowed = 'move';
+        }
+      });
+      
+      container.addEventListener('dragend', (e) => {
+        if (draggedElement) {
+          draggedElement.classList.remove('dragging');
+        }
+      });
+      
+      container.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+      });
+      
+      container.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        const dropTarget = e.target.closest('.list-item');
+        
+        if (dropTarget && draggedElement && draggedElement !== dropTarget) {
+          const allItems = Array.from(container.querySelectorAll('.list-item'));
+          const draggedIndex = allItems.indexOf(draggedElement);
+          const dropIndex = allItems.indexOf(dropTarget);
+          
+          if (draggedIndex < dropIndex) {
+            dropTarget.parentNode.insertBefore(draggedElement, dropTarget.nextSibling);
+          } else {
+            dropTarget.parentNode.insertBefore(draggedElement, dropTarget);
+          }
+          
+          // Update order on server
+          const itemIds = Array.from(container.querySelectorAll('.list-item')).map(item => 
+            item.dataset.gaugeId || item.dataset.chartId
+          );
+          
+          try {
+            await fetch(`${API}/api/${type}s/reorder`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ [`${type}Ids`]: itemIds })
+            });
+            showToast('เรียงลำดับใหม่แล้ว', 'success');
+          } catch (error) {
+            console.error('Failed to reorder:', error);
+            showToast('ไม่สามารถเรียงลำดับได้', 'error');
+          }
+        }
+        
+        draggedElement = null;
+      });
+    }
+
+    // Update device displays with new configs
+    function updateDeviceGauges() {
+      devicesCache.forEach((device, chipId) => {
+        const deviceElement = $(`#device-${chipId}`);
+        if (deviceElement) {
+          // Rebuild gauges section
+          const gaugesContainer = deviceElement.querySelector('.gauges-container');
+          if (gaugesContainer) {
+            const enabledGauges = gaugeConfigs.filter(g => g.enabled);
+            gaugesContainer.innerHTML = enabledGauges.map(gauge => 
+              `<div><div class="gauge" id="gauge-${chipId}-${gauge.sensor}"></div></div>`
+            ).join('');
+            
+            // Reinitialize gauges
+            setTimeout(() => {
+              enabledGauges.forEach(gauge => {
+                const gaugeElement = $(`#gauge-${chipId}-${gauge.sensor}`);
+                if (gaugeElement && device.telemetry && device.telemetry[gauge.sensor] !== undefined) {
+                  let value = device.telemetry[gauge.sensor];
+                  
+                  // Apply transformation
+                  if (gauge.transform) {
+                    value = transformGaugeValue(value, gauge.transform, gauge.min, gauge.max);
+                  }
+                  
+                  createGauge(gaugeElement, value, gauge.max, gauge.unit, gauge.name, gauge.color);
+                }
+              });
+            }, 100);
+          }
+        }
+      });
+    }
+
+    function updateDeviceCharts() {
+      // Destroy existing charts
+      charts.forEach(chart => chart.destroy());
+      charts.clear();
+      
+      devicesCache.forEach((device, chipId) => {
+        const deviceElement = $(`#device-${chipId}`);
+        if (deviceElement) {
+          // Rebuild charts section
+          const chartsContainer = deviceElement.querySelector('.charts-container') || 
+            (() => {
+              const container = document.createElement('div');
+              container.className = 'charts-container';
+              const gaugesContainer = deviceElement.querySelector('.gauges-container');
+              gaugesContainer.parentNode.insertBefore(container, gaugesContainer.nextSibling);
+              return container;
+            })();
+          
+          const enabledCharts = chartConfigs.filter(c => c.enabled);
+          chartsContainer.innerHTML = enabledCharts.map(chart => 
+            `<div class="chart-container">
+              <canvas id="chart-${chipId}-${chart.sensor}"></canvas>
+            </div>`
+          ).join('');
+          
+          // Reinitialize charts
+          setTimeout(() => {
+            enabledCharts.forEach(chart => {
+              const chartElement = createChart(`chart-${chipId}-${chart.sensor}`, chipId, chart.sensor, 
+                `${chart.name} (${chart.unit})`, chart.color, chart.chartType);
+              if (chartElement) {
+                charts.set(`${chipId}-${chart.sensor}`, chartElement);
+              }
+            });
+          }, 100);
+        }
+      });
+    }
+
+    // Relay Management
+    async function fetchRelays() {
+      try {
+        const response = await fetch(`${API}/api/relays`);
+        relayConfigs = await response.json();
+        renderRelaysList();
+        updateRelayDropdowns();
+        updateDeviceRelayButtons();
+      } catch (error) {
+        console.error('Failed to fetch relays:', error);
+      }
+    }
+
+    function renderRelaysList() {
+      const container = $('#relaysList');
+      if (relayConfigs.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="icon">🔌</div>
+            <div class="title">ยังไม่มีการกำหนดค่ารีเลย์เพิ่มเติม</div>
+            <div class="subtitle">เพิ่มรีเลย์ GPIO หรือ RS485 เพื่อควบคุมอุปกรณ์เพิ่มเติม</div>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = relayConfigs.map(relay => `
+        <div class="list-item">
+          <div class="list-item-info">
+            <div class="list-item-title">
+              ${relay.icon || '🔘'} ${relay.name}
+              ${relay.type === 'rs485' ? '<span class="rs485-indicator"></span>' : ''}
+            </div>
+            <div class="list-item-subtitle">
+              ${relay.channel} | ${relay.type.toUpperCase()}
+              ${relay.type === 'rs485' && relay.address ? ` | Address: ${relay.address}` : ''}
+              ${relay.enabled ? ' | 🟢 เปิดใช้งาน' : ' | 🔴 ปิดใช้งาน'}
+            </div>
+          </div>
+          <div class="list-item-actions">
+            <button class="icon-button" onclick="toggleRelay('${relay.id}', ${!relay.enabled})" title="${relay.enabled ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}">
+              <span>${relay.enabled ? '⏸️' : '▶️'}</span>
+            </button>
+            <button class="icon-button danger" onclick="deleteRelay('${relay.id}')" title="ลบรีเลย์">
+              <span>🗑️</span>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function addRelay() {
+      const name = $('#relayName').value.trim();
+      const channel = $('#relayChannel').value.trim();
+      const type = $('#relayType').value;
+      const address = $('#relayAddress').value ? parseInt($('#relayAddress').value) : null;
+      const icon = $('#relayIcon').value.trim() || '🔘';
+
+      if (!name || !channel) {
+        showToast('กรุณาใส่ชื่อรีเลย์และ channel', 'warning');
+        return;
+      }
+
+      // Validate channel format
+      if (!/^[a-zA-Z0-9_]+$/.test(channel)) {
+        showToast('Channel ต้องเป็นตัวอักษรภาษาอังกฤษ ตัวเลข และ _ เท่านั้น', 'warning');
+        return;
+      }
+
+      // Check duplicate channel
+      if (relayConfigs.some(r => r.channel === channel)) {
+        showToast('Channel นี้มีอยู่แล้ว', 'error');
+        return;
+      }
+
+      // Check RS485 address
+      if (type === 'rs485' && (!address || address < 1 || address > 255)) {
+        showToast('กรุณาใส่ RS485 Address (1-255)', 'warning');
+        return;
+      }
+
+      // Check RS485 address duplicate
+      if (type === 'rs485' && relayConfigs.some(r => r.type === 'rs485' && r.address === address)) {
+        showToast('RS485 Address นี้มีอยู่แล้ว', 'error');
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API}/api/relays`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, channel, type, address, icon })
+        });
+
+        if (response.ok) {
+          showToast('เพิ่มรีเลย์สำเร็จ', 'success');
+          $('#relayName').value = '';
+          $('#relayChannel').value = '';
+          $('#relayAddress').value = '';
+          $('#relayIcon').value = '';
+          fetchRelays();
+        } else {
+          const error = await response.json();
+          showToast(error.error || 'ไม่สามารถเพิ่มรีเลย์ได้', 'error');
+        }
+      } catch (error) {
+        console.error('Failed to add relay:', error);
+        showToast('ไม่สามารถเพิ่มรีเลย์ได้', 'error');
+      }
+    }
+
+    async function toggleRelay(id, enabled) {
+      try {
+        const response = await fetch(`${API}/api/relays/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled })
+        });
+
+        if (response.ok) {
+          showToast(`${enabled ? 'เปิด' : 'ปิด'}ใช้งานรีเลย์แล้ว`, 'success');
+          fetchRelays();
+        } else {
+          const error = await response.json();
+          showToast(error.error || 'ไม่สามารถเปลี่ยนสถานะได้', 'error');
+        }
+      } catch (error) {
+        console.error('Failed to toggle relay:', error);
+        showToast('ไม่สามารถเปลี่ยนสถานะได้', 'error');
+      }
+    }
+
+    async function deleteRelay(id) {
+      const relay = relayConfigs.find(r => r.id === id);
+      if (!relay) return;
+      
+      if (!confirm(`คุณต้องการลบรีเลย์ "${relay.name}" หรือไม่?`)) return;
+      
+      try {
+        const response = await fetch(`${API}/api/relays/${id}`, {
+          method: 'DELETE'
+        });
+
+        if (response.ok) {
+          showToast('ลบรีเลย์สำเร็จ', 'success');
+          fetchRelays();
+        } else {
+          const error = await response.json();
+          showToast(error.error || 'ไม่สามารถลบรีเลย์ได้', 'error');
+        }
+      } catch (error) {
+        console.error('Failed to delete relay:', error);
+        showToast('ไม่สามารถลบรีเลย์ได้', 'error');
+      }
+    }
+
+    function updateDeviceRelayButtons() {
+      // OPTIMIZED: Only update if relay configs actually changed
+      devicesCache.forEach((device, chipId) => {
+        const deviceElement = $(`#device-${chipId}`);
+        if (deviceElement) {
+          const controlsContainer = deviceElement.querySelector('.device-controls');
+          if (controlsContainer) {
+            // Rebuild controls with new relay configs
+            const enabledRelays = relayConfigs.filter(r => r.enabled);
+            const relays = device.relays || {};
+            
+            controlsContainer.innerHTML = enabledRelays.map(relay => {
+              const isOn = String(relays[relay.channel] || 'off') === 'on';
+              const isOffline = deviceElement.classList.contains('offline');
+              return `
+                <button 
+                  class="relay-button ${isOn ? 'on' : 'off'}"
+                  data-chip="${chipId}" 
+                  data-channel="${relay.channel}" 
+                  data-action="${isOn ? 'off' : 'on'}"
+                  data-relay-id="${relay.id}"
+                  title="${relay.name}${relay.type === 'rs485' ? ` (RS485:${relay.address})` : ''}"
+                  ${isOffline ? 'disabled' : ''}
+                >
+                  <span>${relay.icon || '🔘'}</span>
+                  ${relay.type === 'rs485' ? '<span class="rs485-indicator"></span>' : ''}
+                  <span class="relay-text">${relay.name}: ${isOn ? 'เปิด' : 'ปิด'}</span>
+                </button>
+              `;
+            }).join('');
+          }
+        }
+      });
+    }
+
+    // Update dropdown options
+    function updateRelayDropdowns() {
+      const enabledRelays = relayConfigs.filter(r => r.enabled);
+      const options = enabledRelays.map(relay => 
+        `<option value="${relay.channel}">${relay.icon} ${relay.name} ${relay.type === 'rs485' ? '(RS485)' : ''}</option>`
+      ).join('');
+
+      // Update all dropdowns
+      const dropdowns = ['#channel', '#buttonChannel', '#conditionTargetChannel', '#scheduleChannel', '#pairedConditionTargetChannel'];
+      dropdowns.forEach(selector => {
+        const dropdown = $(selector);
+        if (dropdown) {
+          const currentValue = dropdown.value;
+          dropdown.innerHTML = options;
+          // Restore previous selection if still available
+          if (currentValue && dropdown.querySelector(`option[value="${currentValue}"]`)) {
+            dropdown.value = currentValue;
+          }
+        }
+      });
+    }
+
+    // Custom buttons management
+    async function fetchButtons() {
+      try {
+        const response = await fetch(`${API}/api/buttons`);
+        customButtons = await response.json();
+        renderCustomButtons();
+        renderCustomButtonsList();
+      } catch (error) {
+        console.error('Failed to fetch buttons:', error);
+      }
+    }
+
+    function renderCustomButtons() {
+      const container = $('#customButtonsContainer');
+      const enabledButtons = customButtons.filter(b => b.enabled !== false);
+      
+      if (enabledButtons.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state" style="padding: 2rem 1rem;">
+            <div class="icon">🔘</div>
+            <div class="title">ไม่มีปุ่มกำหนดเอง</div>
+            <div class="subtitle">เพิ่มปุ่มในแท็บจัดการเพื่อแสดงที่นี่</div>
+          </div>
+        `;
+        return;
+      }
+      
+      container.innerHTML = enabledButtons.map(button => `
+        <button class="custom-button" data-button-id="${button.id}" title="${button.name}">
+          <span>🔘</span>
+          <span>${button.name}</span>
+        </button>
+      `).join('');
+    }
+
+    function renderCustomButtonsList() {
+      const container = $('#customButtonsList');
+      if (customButtons.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="icon">🔘</div>
+            <div class="title">ยังไม่มีปุ่มกำหนดเอง</div>
+            <div class="subtitle">เพิ่มปุ่มเพื่อควบคุมอุปกรณ์ได้อย่างสะดวก</div>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = customButtons.map(button => `
+        <div class="list-item">
+          <div class="list-item-info">
+            <div class="list-item-title">${button.name}</div>
+            <div class="list-item-subtitle">
+              ${button.chipId} → ${button.channel} = ${button.action}
+              ${button.enabled === false ? ' | 🔴 ปิดใช้งาน' : ' | 🟢 เปิดใช้งาน'}
+            </div>
+          </div>
+          <div class="list-item-actions">
+            <button class="icon-button" onclick="toggleButton('${button.id}', ${button.enabled === false})" title="${button.enabled === false ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}">
+              <span>${button.enabled === false ? '▶️' : '⏸️'}</span>
+            </button>
+            <button class="icon-button danger" onclick="deleteButton('${button.id}')" title="ลบปุ่ม">
+              <span>🗑️</span>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function addButton() {
+      const name = $('#buttonName').value.trim();
+      const chipId = $('#buttonChipId').value.trim();
+      const channel = $('#buttonChannel').value;
+      const action = $('#buttonAction').value;
+
+      if (!name || !chipId) {
+        showToast('กรุณาใส่ชื่อปุ่มและรหัสชิป', 'warning');
+        return;
+      }
+
+      if (!/^[A-F0-9]{12}$/.test(chipId.toUpperCase())) {
+        showToast('รหัสชิปต้องเป็นรูปแบบ 12 หลัก (A-F, 0-9)', 'warning');
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API}/api/buttons`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, chipId: chipId.toUpperCase(), channel, action })
+        });
+
+        if (response.ok) {
+          showToast('เพิ่มปุ่มสำเร็จ', 'success');
+          $('#buttonName').value = '';
+          $('#buttonChipId').value = '';
+          fetchButtons();
+        } else {
+          const error = await response.json();
+          showToast(error.error || 'ไม่สามารถเพิ่มปุ่มได้', 'error');
+        }
+      } catch (error) {
+        console.error('Failed to add button:', error);
+        showToast('ไม่สามารถเพิ่มปุ่มได้', 'error');
+      }
+    }
+
+    async function toggleButton(id, enabled) {
+      try {
+        const response = await fetch(`${API}/api/buttons/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled })
+        });
+
+        if (response.ok) {
+          showToast(`${enabled ? 'เปิด' : 'ปิด'}ใช้งานปุ่มแล้ว`, 'success');
+          fetchButtons();
+        }
+      } catch (error) {
+        console.error('Failed to toggle button:', error);
+        showToast('ไม่สามารถเปลี่ยนสถานะได้', 'error');
+      }
+    }
+
+    async function deleteButton(id) {
+      const button = customButtons.find(b => b.id === id);
+      if (!button) return;
+      
+      if (!confirm(`คุณต้องการลบปุ่ม "${button.name}" หรือไม่?`)) return;
+      
+      try {
+        const response = await fetch(`${API}/api/buttons/${id}`, {
+          method: 'DELETE'
+        });
+
+        if (response.ok) {
+          showToast('ลบปุ่มสำเร็จ', 'success');
+          fetchButtons();
+        }
+      } catch (error) {
+        console.error('Failed to delete button:', error);
+        showToast('ไม่สามารถลบปุ่มได้', 'error');
+      }
+    }
+
+    // Conditions management
+    async function fetchConditions() {
+      try {
+        const response = await fetch(`${API}/api/conditions`);
+        conditions = await response.json();
+        renderConditionsList();
+      } catch (error) {
+        console.error('Failed to fetch conditions:', error);
+      }
+    }
+
+    // Condition templates
+    function loadConditionTemplate(type) {
+      switch (type) {
+        case 'temperature':
+          $('#pairedConditionName').value = 'ควบคุมอุณหภูมิ';
+          $('#pairedOnSensor').value = 'temp';
+          $('#pairedOnOperator').value = '>';
+          $('#pairedOnThreshold').value = '30';
+          $('#pairedOffSensor').value = 'temp';
+          $('#pairedOffOperator').value = '<';
+          $('#pairedOffThreshold').value = '25';
+          break;
+        case 'humidity':
+          $('#pairedConditionName').value = 'ควบคุมความชื้น';
+          $('#pairedOnSensor').value = 'humid';
+          $('#pairedOnOperator').value = '<';
+          $('#pairedOnThreshold').value = '60';
+          $('#pairedOffSensor').value = 'humid';
+          $('#pairedOffOperator').value = '>';
+          $('#pairedOffThreshold').value = '80';
+          break;
+        case 'soil':
+          $('#pairedConditionName').value = 'รดน้ำอัตโนมัติ';
+          $('#pairedOnSensor').value = 'soil';
+          $('#pairedOnOperator').value = '<';
+          $('#pairedOnThreshold').value = '30';
+          $('#pairedOffSensor').value = 'soil';
+          $('#pairedOffOperator').value = '>';
+          $('#pairedOffThreshold').value = '70';
+          break;
+        case 'light':
+          $('#pairedConditionName').value = 'ควบคุมแสง';
+          $('#pairedOnSensor').value = 'lux';
+          $('#pairedOnOperator').value = '<';
+          $('#pairedOnThreshold').value = '500';
+          $('#pairedOffSensor').value = 'lux';
+          $('#pairedOffOperator').value = '>';
+          $('#pairedOffThreshold').value = '1000';
+          break;
+      }
+      showToast(`โหลดเทมเพลต ${type} แล้ว`, 'success');
+    }
+
+    function renderConditionsList() {
+      const container = $('#conditionsList');
+      if (conditions.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="icon">⚙️</div>
+            <div class="title">ยังไม่มีเงื่อนไขอัตโนมัติ</div>
+            <div class="subtitle">ตั้งเงื่อนไขให้อุปกรณ์ทำงานอัตโนมัติตามค่าเซนเซอร์</div>
+          </div>
+        `;
+        return;
+      }
+
+      // Group conditions by target and base name
+      const grouped = {};
+      conditions.forEach(condition => {
+        const key = `${condition.targetChip || condition.chipId}_${condition.targetChannel}`;
+        if (!grouped[key]) {
+          grouped[key] = { on: [], off: [] };
+        }
+        grouped[key][condition.action].push(condition);
+      });
+
+      let html = '';
+      
+      // Show paired conditions first
+      Object.entries(grouped).forEach(([key, group]) => {
+        if (group.on.length > 0 && group.off.length > 0) {
+          // Check if they are actually paired (same base name)
+          const onCondition = group.on[0];
+          const offCondition = group.off[0];
+          const onBaseName = onCondition.name.replace(/\s*\(เปิด\)$/, '');
+          const offBaseName = offCondition.name.replace(/\s*\(ปิด\)$/, '');
+          
+          if (onBaseName === offBaseName) {
+            html += `
+              <div class="list-item" style="border-left: 4px solid var(--secondary);">
+                <div class="list-item-info">
+                  <div class="list-item-title">🔄 ${onBaseName}</div>
+                  <div class="list-item-subtitle">
+                    <div style="color: var(--success); margin-bottom: 0.25rem;">🟢 เปิด: ${onCondition.sensor} ${onCondition.operator} ${onCondition.threshold} → ${onCondition.targetChip || onCondition.chipId} ${onCondition.targetChannel}</div>
+                    <div style="color: var(--danger);">🔴 ปิด: ${offCondition.sensor} ${offCondition.operator} ${offCondition.threshold} → ${offCondition.targetChip || offCondition.chipId} ${offCondition.targetChannel}</div>
+                  </div>
+                </div>
+                <div class="list-item-actions">
+                  <button class="icon-button" onclick="togglePairedCondition('${onCondition.id}', '${offCondition.id}', ${!onCondition.enabled})" title="${onCondition.enabled ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}">
+                    <span>${onCondition.enabled ? '⏸️' : '▶️'}</span>
+                  </button>
+                  <button class="icon-button danger" onclick="deletePairedCondition('${onCondition.id}', '${offCondition.id}')" title="ลบเงื่อนไขคู่">
+                    <span>🗑️</span>
+                  </button>
+                </div>
+              </div>
+            `;
+            // Mark these conditions as processed
+            group.on = group.on.filter(c => c.id !== onCondition.id);
+            group.off = group.off.filter(c => c.id !== offCondition.id);
+          }
+        }
+      });
+      
+      // Show single conditions
+      conditions.forEach(condition => {
+        const key = `${condition.targetChip || condition.chipId}_${condition.targetChannel}`;
+        const group = grouped[key];
+        
+        // Skip if this condition was part of a pair
+        if ((condition.action === 'on' && !group.on.some(c => c.id === condition.id)) || 
+            (condition.action === 'off' && !group.off.some(c => c.id === condition.id))) {
+          return;
+        }
+        
+        html += `
+          <div class="list-item">
+            <div class="list-item-info">
+              <div class="list-item-title">${condition.action === 'on' ? '🟢' : '🔴'} ${condition.name}</div>
+              <div class="list-item-subtitle">
+                ${condition.chipId || 'ทุกอุปกรณ์'}: ${condition.sensor} ${condition.operator} ${condition.threshold} 
+                → ${condition.targetChip || condition.chipId} ${condition.targetChannel} = ${condition.action}
+                ${condition.enabled === false ? ' | 🔴 ปิดใช้งาน' : ' | 🟢 เปิดใช้งาน'}
+              </div>
+            </div>
+            <div class="list-item-actions">
+              <button class="icon-button" onclick="toggleCondition('${condition.id}', ${!condition.enabled})" title="${condition.enabled ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}">
+                <span>${condition.enabled ? '⏸️' : '▶️'}</span>
+              </button>
+              <button class="icon-button danger" onclick="deleteCondition('${condition.id}')" title="ลบเงื่อนไข">
+                <span>🗑️</span>
+              </button>
+            </div>
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    async function addCondition() {
+      const name = $('#conditionName').value.trim();
+      const chipId = $('#conditionChipId').value.trim() || null;
+      const sensor = $('#conditionSensor').value;
+      const operator = $('#conditionOperator').value;
+      const threshold = $('#conditionThreshold').value;
+      const targetChip = $('#conditionTargetChip').value.trim();
+      const targetChannel = $('#conditionTargetChannel').value;
+      const action = $('#conditionAction').value;
+
+      if (!name || !threshold || !targetChip) {
+        showToast('กรุณากรอกข้อมูลให้ครบถ้วน', 'warning');
+        return;
+      }
+
+      if (chipId && !/^[A-F0-9]{12}$/.test(chipId.toUpperCase())) {
+        showToast('รหัสชิปต้นทางต้องเป็นรูปแบบ 12 หลัก (A-F, 0-9)', 'warning');
+        return;
+      }
+
+      if (!/^[A-F0-9]{12}$/.test(targetChip.toUpperCase())) {
+        showToast('รหัสชิปเป้าหมายต้องเป็นรูปแบบ 12 หลัก (A-F, 0-9)', 'warning');
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API}/api/conditions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name, 
+            chipId: chipId ? chipId.toUpperCase() : null, 
+            sensor, 
+            operator, 
+            threshold: parseFloat(threshold),
+            targetChip: targetChip.toUpperCase(), 
+            targetChannel, 
+            action
+          })
+        });
+
+        if (response.ok) {
+          showToast('เพิ่มเงื่อนไขสำเร็จ', 'success');
+          $('#conditionName').value = '';
+          $('#conditionChipId').value = '';
+          $('#conditionThreshold').value = '';
+          $('#conditionTargetChip').value = '';
+          fetchConditions();
+        }
+      } catch (error) {
+        console.error('Failed to add condition:', error);
+        showToast('ไม่สามารถเพิ่มเงื่อนไขได้', 'error');
+      }
+    }
+
+    // Add paired condition
+    async function addPairedCondition() {
+      const name = $('#pairedConditionName').value.trim();
+      const chipId = $('#pairedConditionChipId').value.trim() || null;
+      const targetChip = $('#pairedConditionTargetChip').value.trim();
+      const targetChannel = $('#pairedConditionTargetChannel').value;
+      
+      const onSensor = $('#pairedOnSensor').value;
+      const onOperator = $('#pairedOnOperator').value;
+      const onThreshold = $('#pairedOnThreshold').value;
+      
+      const offSensor = $('#pairedOffSensor').value;
+      const offOperator = $('#pairedOffOperator').value;  
+      const offThreshold = $('#pairedOffThreshold').value;
+
+      if (!name || !targetChip || !onThreshold || !offThreshold) {
+        showToast('กรุณากรอกข้อมูลให้ครบถ้วน', 'warning');
+        return;
+      }
+
+      if (chipId && !/^[A-F0-9]{12}$/.test(chipId.toUpperCase())) {
+        showToast('รหัสชิปต้นทางต้องเป็นรูปแบบ 12 หลัก (A-F, 0-9)', 'warning');
+        return;
+      }
+
+      if (!/^[A-F0-9]{12}$/.test(targetChip.toUpperCase())) {
+        showToast('รหัสชิปเป้าหมายต้องเป็นรูปแบบ 12 หลัก (A-F, 0-9)', 'warning');
+        return;
+      }
+
+      try {
+        // Create ON condition
+        const onResponse = await fetch(`${API}/api/conditions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: `${name} (เปิด)`,
+            chipId: chipId ? chipId.toUpperCase() : null, 
+            sensor: onSensor, 
+            operator: onOperator, 
+            threshold: parseFloat(onThreshold),
+            targetChip: targetChip.toUpperCase(), 
+            targetChannel, 
+            action: 'on'
+          })
+        });
+
+        // Create OFF condition
+        const offResponse = await fetch(`${API}/api/conditions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: `${name} (ปิด)`,
+            chipId: chipId ? chipId.toUpperCase() : null, 
+            sensor: offSensor, 
+            operator: offOperator, 
+            threshold: parseFloat(offThreshold),
+            targetChip: targetChip.toUpperCase(), 
+            targetChannel, 
+            action: 'off'
+          })
+        });
+
+        if (onResponse.ok && offResponse.ok) {
+          showToast('สร้างเงื่อนไขคู่สำเร็จ', 'success');
+          
+          // Clear form
+          $('#pairedConditionName').value = '';
+          $('#pairedConditionChipId').value = '';
+          $('#pairedConditionTargetChip').value = '';
+          $('#pairedOnThreshold').value = '';
+          $('#pairedOffThreshold').value = '';
+          
+          fetchConditions();
+        }
+      } catch (error) {
+        console.error('Failed to add paired condition:', error);
+        showToast('ไม่สามารถสร้างเงื่อนไขคู่ได้', 'error');
+      }
+    }
+
+    async function toggleCondition(id, enabled) {
+      try {
+        const response = await fetch(`${API}/api/conditions/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled })
+        });
+
+        if (response.ok) {
+          showToast(`${enabled ? 'เปิด' : 'ปิด'}ใช้งานเงื่อนไขแล้ว`, 'success');
+          fetchConditions();
+        }
+      } catch (error) {
+        console.error('Failed to toggle condition:', error);
+        showToast('ไม่สามารถเปลี่ยนสถานะได้', 'error');
+      }
+    }
+
+    async function togglePairedCondition(onId, offId, enabled) {
+      try {
+        const toggleOn = fetch(`${API}/api/conditions/${onId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled })
+        });
+        
+        const toggleOff = fetch(`${API}/api/conditions/${offId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled })
+        });
+
+        await Promise.all([toggleOn, toggleOff]);
+        showToast(`${enabled ? 'เปิด' : 'ปิด'}ใช้งานเงื่อนไขคู่แล้ว`, 'success');
+        fetchConditions();
+      } catch (error) {
+        console.error('Failed to toggle paired condition:', error);
+        showToast('ไม่สามารถเปลี่ยนสถานะได้', 'error');
+      }
+    }
+
+    async function deleteCondition(id) {
+      const condition = conditions.find(c => c.id === id);
+      if (!condition) return;
+      
+      if (!confirm(`คุณต้องการลบเงื่อนไข "${condition.name}" หรือไม่?`)) return;
+      
+      try {
+        const response = await fetch(`${API}/api/conditions/${id}`, {
+          method: 'DELETE'
+        });
+
+        if (response.ok) {
+          showToast('ลบเงื่อนไขสำเร็จ', 'success');
+          fetchConditions();
+        }
+      } catch (error) {
+        console.error('Failed to delete condition:', error);
+        showToast('ไม่สามารถลบเงื่อนไขได้', 'error');
+      }
+    }
+
+    async function deletePairedCondition(onId, offId) {
+      const onCondition = conditions.find(c => c.id === onId);
+      const offCondition = conditions.find(c => c.id === offId);
+      
+      if (!onCondition || !offCondition) return;
+      
+      const baseName = onCondition.name.replace(/\s*\(เปิด\)$/, '');
+      if (!confirm(`คุณต้องการลบเงื่อนไขคู่ "${baseName}" หรือไม่?`)) return;
+      
+      try {
+        const deleteOn = fetch(`${API}/api/conditions/${onId}`, { method: 'DELETE' });
+        const deleteOff = fetch(`${API}/api/conditions/${offId}`, { method: 'DELETE' });
+        
+        await Promise.all([deleteOn, deleteOff]);
+        showToast('ลบเงื่อนไขคู่สำเร็จ', 'success');
+        fetchConditions();
+      } catch (error) {
+        console.error('Failed to delete paired condition:', error);
+        showToast('ไม่สามารถลบเงื่อนไขคู่ได้', 'error');
+      }
+    }
+
+    // Schedules management
+    async function fetchSchedules() {
+      try {
+        const response = await fetch(`${API}/api/schedules`);
+        schedules = await response.json();
+        renderSchedulesList();
+      } catch (error) {
+        console.error('Failed to fetch schedules:', error);
+      }
+    }
+
+    function renderSchedulesList() {
+      const container = $('#schedulesList');
+      if (schedules.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="icon">⏰</div>
+            <div class="title">ยังไม่มีตารางเวลา</div>
+            <div class="subtitle">ตั้งเวลาให้อุปกรณ์ทำงานอัตโนมัติ</div>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = schedules.map(schedule => `
+        <div class="list-item">
+          <div class="list-item-info">
+            <div class="list-item-title">⏰ ${schedule.name || 'ไม่มีชื่อ'}</div>
+            <div class="list-item-subtitle">
+              ${schedule.chipId} ${schedule.channel} = ${schedule.action} | ${schedule.when?.cron || 'ไม่ได้กำหนด'}
+              ${schedule.enabled === false ? ' | 🔴 ปิดใช้งาน' : ' | 🟢 เปิดใช้งาน'}
+            </div>
+          </div>
+          <div class="list-item-actions">
+            <button class="icon-button" onclick="toggleSchedule('${schedule.id}', ${!schedule.enabled})" title="${schedule.enabled ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}">
+              <span>${schedule.enabled ? '⏸️' : '▶️'}</span>
+            </button>
+            <button class="icon-button danger" onclick="deleteSchedule('${schedule.id}')" title="ลบตารางเวลา">
+              <span>🗑️</span>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function addSchedule() {
+      const name = $('#scheduleName').value.trim();
+      const chipId = $('#scheduleChipId').value.trim();
+      const channel = $('#scheduleChannel').value;
+      const action = $('#scheduleAction').value;
+      const cron = $('#scheduleCron').value.trim();
+
+      if (!name || !chipId || !cron) {
+        showToast('กรุณากรอกข้อมูลให้ครบถ้วน', 'warning');
+        return;
+      }
+
+      if (!/^[A-F0-9]{12}$/.test(chipId.toUpperCase())) {
+        showToast('รหัสชิปต้องเป็นรูปแบบ 12 หลัก (A-F, 0-9)', 'warning');
+        return;
+      }
+
+      // Basic cron validation
+      const cronParts = cron.split(' ');
+      if (cronParts.length !== 6) {
+        showToast('รูปแบบ Cron ต้องมี 6 ส่วน: วินาที นาที ชั่วโมง วัน เดือน วันในสัปดาห์', 'warning');
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API}/api/schedules`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name, 
+            chipId: chipId.toUpperCase(), 
+            channel, 
+            action,
+            when: { type: 'cron', cron }
+          })
+        });
+
+        if (response.ok) {
+          showToast('เพิ่มตารางเวลาสำเร็จ', 'success');
+          $('#scheduleName').value = '';
+          $('#scheduleChipId').value = '';
+          $('#scheduleCron').value = '';
+          fetchSchedules();
+        }
+      } catch (error) {
+        console.error('Failed to add schedule:', error);
+        showToast('ไม่สามารถเพิ่มตารางเวลาได้', 'error');
+      }
+    }
+
+    async function toggleSchedule(id, enabled) {
+      try {
+        const response = await fetch(`${API}/api/schedules/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled })
+        });
+
+        if (response.ok) {
+          showToast(`${enabled ? 'เปิด' : 'ปิด'}ใช้งานตารางเวลาแล้ว`, 'success');
+          fetchSchedules();
+        }
+      } catch (error) {
+        console.error('Failed to toggle schedule:', error);
+        showToast('ไม่สามารถเปลี่ยนสถานะได้', 'error');
+      }
+    }
+
+    async function deleteSchedule(id) {
+      const schedule = schedules.find(s => s.id === id);
+      if (!schedule) return;
+      
+      if (!confirm(`คุณต้องการลบตารางเวลา "${schedule.name || 'ไม่มีชื่อ'}" หรือไม่?`)) return;
+      
+      try {
+        const response = await fetch(`${API}/api/schedules/${id}`, {
+          method: 'DELETE'
+        });
+
+        if (response.ok) {
+          showToast('ลบตารางเวลาสำเร็จ', 'success');
+          fetchSchedules();
+        }
+      } catch (error) {
+        console.error('Failed to delete schedule:', error);
+        showToast('ไม่สามารถลบตารางเวลาได้', 'error');
+      }
+    }
+
+    // FIXED Event listeners - Enhanced button state management
+    document.addEventListener('click', async (e) => {
+      const button = e.target.closest('.relay-button');
+      if (button && !button.disabled) {
+        const chipId = button.dataset.chip;
+        const channel = button.dataset.channel;
+        const action = button.dataset.action;
+        
+        // Store original content for restoration
+        const originalContent = button.innerHTML;
+        const originalClass = button.className;
+        
+        button.disabled = true;
+        button.innerHTML = '<span class="loading">⏳</span> <span>กำลังส่ง...</span>';
+        
+        try {
+          await sendCommand(chipId, channel, action);
+          
+          // Success feedback
+          button.innerHTML = '<span>✅</span> <span>ส่งแล้ว</span>';
+          button.className = 'relay-button success-feedback';
+          
+          // Restore after 1.5 seconds
+          setTimeout(() => {
+            button.disabled = false;
+            button.innerHTML = originalContent;
+            button.className = originalClass;
+            
+            // The actual state will be updated by SSE, but provide immediate feedback
+            const isOn = action === 'on';
+            const relay = relayConfigs.find(r => r.channel === channel);
+            const newAction = isOn ? 'off' : 'on';
+            
+            button.dataset.action = newAction;
+            button.className = `relay-button ${isOn ? 'on' : 'off'}`;
+            
+            const textSpan = button.querySelector('.relay-text') || button.querySelector('span:last-child');
+            if (textSpan && relay) {
+              textSpan.textContent = `${relay.name}: ${isOn ? 'เปิด' : 'ปิด'}`;
+            }
+          }, 1500);
+          
+        } catch (error) {
+          // Error feedback
+          button.innerHTML = '<span>❌</span> <span>ส่งไม่ได้</span>';
+          button.className = 'relay-button error-feedback';
+          
+          // Restore after 2 seconds
+          setTimeout(() => {
+            button.disabled = false;
+            button.innerHTML = originalContent;
+            button.className = originalClass;
+          }, 2000);
+        }
+        return;
+      }
+
+      const customButton = e.target.closest('.custom-button');
+      if (customButton && !customButton.disabled) {
+        const buttonId = customButton.dataset.buttonId;
+        const buttonConfig = customButtons.find(b => b.id === buttonId);
+        if (buttonConfig) {
+          const originalContent = customButton.innerHTML;
+          
+          customButton.disabled = true;
+          customButton.innerHTML = '<span class="loading">⏳</span> <span>กำลังส่ง...</span>';
+          
+          try {
+            await sendCommand(buttonConfig.chipId, buttonConfig.channel, buttonConfig.action);
+            
+            // Success feedback
+            customButton.innerHTML = '<span>✅</span> <span>ส่งแล้ว</span>';
+            customButton.className = 'custom-button success-feedback';
+            
+            setTimeout(() => {
+              customButton.disabled = false;
+              customButton.innerHTML = originalContent;
+              customButton.className = 'custom-button';
+            }, 1500);
+            
+          } catch (error) {
+            // Error feedback
+            customButton.innerHTML = '<span>❌</span> <span>ส่งไม่ได้</span>';
+            customButton.className = 'custom-button error-feedback';
+            
+            setTimeout(() => {
+              customButton.disabled = false;
+              customButton.innerHTML = originalContent;
+              customButton.className = 'custom-button';
+            }, 2000);
+          }
+        }
+        return;
+      }
+    });
+
+    // Quick command button - FIXED version
+    $('#sendBtn').onclick = async () => {
+      const chipId = $('#chipId').value.trim();
+      const channel = $('#channel').value;
+      const action = $('#action').value;
+      
+      if (!chipId) {
+        showToast('กรุณาใส่รหัสชิป', 'warning');
+        return;
+      }
+
+      if (!/^[A-F0-9]{12}$/.test(chipId.toUpperCase())) {
+        showToast('รหัสชิปต้องเป็นรูปแบบ 12 หลัก (A-F, 0-9)', 'warning');
+        return;
+      }
+      
+      const button = $('#sendBtn');
+      const originalContent = button.innerHTML;
+      
+      button.disabled = true;
+      button.innerHTML = '<span class="loading">⏳</span> <span>กำลังส่ง...</span>';
+      
+      try {
+        await sendCommand(chipId.toUpperCase(), channel, action);
+        $('#chipId').value = '';
+        
+        // Success feedback
+        button.innerHTML = '<span>✅</span> <span>ส่งแล้ว</span>';
+        button.className = 'primary-button success-feedback';
+        
+        setTimeout(() => {
+          button.disabled = false;
+          button.innerHTML = originalContent;
+          button.className = 'primary-button';
+        }, 1500);
+        
+      } catch (error) {
+        // Error feedback
+        button.innerHTML = '<span>❌</span> <span>ส่งไม่ได้</span>';
+        button.className = 'primary-button error-feedback';
+        
+        setTimeout(() => {
+          button.disabled = false;
+          button.innerHTML = originalContent;
+          button.className = 'primary-button';
+        }, 2000);
+      }
+    };
+
+    // Form event listeners
+    $('#addRelay').onclick = addRelay;
+    $('#addButton').onclick = addButton;
+    $('#addCondition').onclick = addCondition;
+    $('#addPairedCondition').onclick = addPairedCondition;
+    $('#addSchedule').onclick = addSchedule;
+    $('#addGauge').onclick = addGauge;
+    $('#addChart').onclick = addChart;
+
+    // Log toggle
+    $('#logToggle').onclick = toggleLog;
+
+    // RS485 Address field visibility
+    $('#relayType').onchange = function() {
+      const addressField = $('#relayAddress');
+      if (this.value === 'rs485') {
+        addressField.style.display = 'block';
+        addressField.required = true;
+      } else {
+        addressField.style.display = 'none';
+        addressField.required = false;
+        addressField.value = '';
+      }
+    };
+
+    // CSV Export
+    $('#exportCsv').onclick = async () => {
+      try {
+        const date = new Date().toISOString().split('T')[0];
+        const response = await fetch(`${API}/api/export-csv/${date}`);
+        
+        if (response.ok) {
+          const blob = await response.blob();
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `telemetry_${date}.csv`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          window.URL.revokeObjectURL(url);
+          showToast('ส่งออกไฟล์ CSV สำเร็จ', 'success');
+        } else {
+          throw new Error('No data available');
+        }
+      } catch (error) {
+        console.error('Failed to export CSV:', error);
+        showToast('ไม่มีข้อมูลสำหรับวันที่นี้', 'warning');
+      }
+    };
+
+    // OPTIMIZED SSE Connection - with enhanced error handling and config updates
+    function connectSSE() {
+      const eventSource = new EventSource(`${API}/api/events`);
+      const statusBadge = $('#sseStatus');
+      const statusSpan = statusBadge.querySelector('span:last-child');
+      const logContainer = $('#liveLog');
+      
+      eventSource.onopen = () => {
+        statusBadge.className = 'badge connected';
+        statusSpan.textContent = 'เชื่อมต่อแล้ว';
+        console.log('SSE Connected');
+      };
+      
+      eventSource.onerror = () => {
+        statusBadge.className = 'badge disconnected';
+        statusSpan.textContent = 'กำลังเชื่อมต่อใหม่...';
+        console.warn('SSE Connection error, reconnecting...');
+      };
+      
+      eventSource.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          
+          // Handle config changes
+          if (data.type === 'config_changed') {
+            handleConfigChange(data);
+            return;
+          }
+          
+          // OPTIMIZED: Only add important events to log
+          if (['telemetry', 'ack', 'command', 'condition_triggered', 'schedule_ran'].includes(data.type)) {
+            const timestamp = new Date().toLocaleTimeString('th-TH');
+            let logMessage;
+            
+            // Format log message based on event type
+            switch (data.type) {
+              case 'telemetry':
+                if (data.data) {
+                  const values = Object.entries(data.data)
+                    .filter(([k, v]) => v !== undefined && !['uptime_ms', 'heap'].includes(k))
+                    .map(([k, v]) => {
+                      switch(k) {
+                        case 'temp': return `🌡️${v}°C`;
+                        case 'humid': return `💧${v}%`;
+                        case 'soil': return `🌱${v}%`;
+                        case 'lux': return `☀️${v}lx`;
+                        case 'rssi': return `📶${v}dBm`;
+                        default: return `${k}:${v}`;
+                      }
+                    })
+                    .join(' ');
+                  logMessage = `[${timestamp}] 📊 ${data.chipId}: ${values}\n`;
+                }
+                break;
+              case 'ack':
+                logMessage = `[${timestamp}] ✅ ${data.chipId}: ${data.ack.cmd} = ${data.ack.echo}\n`;
+                break;
+              case 'command':
+                logMessage = `[${timestamp}] 🎛️ ${data.chipId}: ${data.channel} -> ${data.action}\n`;
+                break;
+              case 'condition_triggered':
+                logMessage = `[${timestamp}] ⚙️ เงื่อนไข "${data.name}" ถูกเรียกใช้\n`;
+                break;
+              case 'schedule_ran':
+                logMessage = `[${timestamp}] ⏰ ตารางเวลา "${data.name}" ทำงาน\n`;
+                break;
+              default:
+                logMessage = `[${timestamp}] ${data.type}: ${JSON.stringify(data, null, 2)}\n`;
+            }
+            
+            if (logMessage) {
+              logContainer.textContent += logMessage;
+              logContainer.scrollTop = logContainer.scrollHeight;
+              
+              // Keep log size manageable
+              const lines = logContainer.textContent.split('\n');
+              if (lines.length > 100) {
+                logContainer.textContent = lines.slice(-80).join('\n');
+              }
+            }
+          }
+          
+          // OPTIMIZED: Process device updates with selective rendering
+          if (data.type === 'telemetry' && data.chipId) {
+            // Update chart data efficiently
+            if (!chartData[data.chipId]) chartData[data.chipId] = [];
+            chartData[data.chipId].push({
+              timestamp: new Date().toISOString(),
+              ...data.data
+            });
+            // Keep only latest 50 data points for performance
+            if (chartData[data.chipId].length > 50) {
+              chartData[data.chipId] = chartData[data.chipId].slice(-50);
+            }
+            
+            // OPTIMIZED: Update only changed values
+            updateSingleDevice(data.chipId, { 
+              telemetry: data.data, 
+              lastSeen: new Date().toISOString() 
+            });
+            
+          } else if (data.type === 'ack' && data.chipId && data.ack) {
+            if (data.ack.cmd && data.ack.echo !== undefined) {
+              // OPTIMIZED: Update only relay state
+              updateSingleDevice(data.chipId, { 
+                relays: { [data.ack.cmd]: data.ack.echo },
+                lastSeen: new Date().toISOString() 
+              });
+            }
+          } else if (data.type === 'command' && data.chipId) {
+            // OPTIMIZED: Immediate relay state update for better UX
+            updateSingleDevice(data.chipId, { 
+              relays: { [data.channel]: data.action } 
+            });
+          }
+          
+          // Handle condition and schedule notifications
+          if (data.type === 'condition_triggered') {
+            showToast(`⚙️ เงื่อนไข "${data.name}" ทำงาน: ${data.sensor}=${data.value}`, 'info');
+          } else if (data.type === 'schedule_ran') {
+            showToast(`⏰ ตารางเวลา "${data.name}" ทำงาน`, 'info');
+          }
+          
+        } catch (error) {
+          console.error('Failed to parse SSE message:', error, event.data);
+        }
+      };
+
+      // Handle connection cleanup
+      window.addEventListener('beforeunload', () => {
+        eventSource.close();
+      });
+      
+      return eventSource;
+    }
+
+    // Make functions global for onclick handlers
+    window.toggleRelay = toggleRelay;
+    window.deleteRelay = deleteRelay;
+    window.toggleButton = toggleButton;
+    window.deleteButton = deleteButton;
+    window.toggleCondition = toggleCondition;
+    window.deleteCondition = deleteCondition;
+    window.togglePairedCondition = togglePairedCondition;
+    window.deletePairedCondition = deletePairedCondition;
+    window.toggleSchedule = toggleSchedule;
+    window.deleteSchedule = deleteSchedule;
+    window.loadConditionTemplate = loadConditionTemplate;
+    window.updateOfflineThreshold = updateOfflineThreshold;
+    window.setOfflineThreshold = setOfflineThreshold;
+    window.resetToDefault = resetToDefault;
+    window.toggleGauge = toggleGauge;
+    window.deleteGauge = deleteGauge;
+    window.editGauge = editGauge;
+    window.toggleChart = toggleChart;
+    window.deleteChart = deleteChart;
+    window.editChart = editChart;
+
+    // Initialize application
+    async function initializeApp() {
+      console.log('🌱 ESP32 Smart Farm Dashboard - Initializing...');
+      
+      try {
+        // Load initial data
+        await Promise.all([
+          fetchDevices(),
+          fetchChartData(),
+          fetchRelays(),
+          fetchButtons(),
+          fetchConditions(),
+          fetchSchedules(),
+          fetchConfig(),
+          fetchGauges(),  // Load gauge configs
+          fetchCharts()   // Load chart configs
+        ]);
+        
+        // Start SSE connection
+        const sseConnection = connectSSE();
+        
+        console.log('✅ Dashboard initialized successfully');
+        showToast('ระบบเชื่อมต่อสำเร็จ', 'success');
+        
+        // Periodic data refresh (reduced frequency for performance)
+        setInterval(fetchChartData, 30000); // Every 30 seconds
+        
+      } catch (error) {
+        console.error('❌ Failed to initialize dashboard:', error);
+        showToast('เกิดข้อผิดพลาดในการเริ่มต้นระบบ', 'error');
+      }
+    }
+
+    // Start the application when DOM is ready
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initializeApp);
+    } else {
+      initializeApp();
+    }
+
+    // Add keyboard shortcuts for power users
+    document.addEventListener('keydown', (e) => {
+      // Ctrl/Cmd + K to focus chip ID input
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        $('#chipId')?.focus();
+      }
+      
+      // Ctrl/Cmd + E to export CSV
+      if ((e.ctrlKey || e.metaKey) && e.key === 'e') {
+        e.preventDefault();
+        $('#exportCsv')?.click();
+      }
+      
+      // Ctrl/Cmd + L to toggle log
+      if ((e.ctrlKey || e.metaKey) && e.key === 'l') {
+        e.preventDefault();
+        toggleLog();
+      }
+      
+      // Escape to clear focused input
+      if (e.key === 'Escape') {
+        document.activeElement?.blur();
+      }
+    });
+
+    console.log('🚀 ESP32 Smart Farm Dashboard - Ready!');
+    console.log('📋 Available keyboard shortcuts:');
+    console.log('  • Ctrl/Cmd + K: Focus chip ID input');
+    console.log('  • Ctrl/Cmd + E: Export CSV');
+    console.log('  • Ctrl/Cmd + L: Toggle log window');
+    console.log('  • Escape: Clear focused input');
+    console.log('📡 Enhanced Features:');
+    console.log('  • Dynamic gauge and chart configuration');
+    console.log('  • Real-time device monitoring with offline detection');
+    console.log('  • Drag & drop reordering for gauges and charts');
+    console.log('  • Transform functions for sensor values');
+    console.log('  • Multiple chart types (line, bar, area)');
+    console.log('  • Responsive design for all screen sizes');
+  </script>
+</body>
+</html>
+

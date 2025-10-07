@@ -1,0 +1,220 @@
+{
+  "schedules": [
+    {
+      "id": "42cae218-e6fa-443a-9925-6928d7aa542d",
+      "enabled": true,
+      "createdAt": "2025-09-21T07:31:47.407Z",
+      "name": "iyvv",
+      "chipId": "4838A2996580",
+      "channel": "relay1",
+      "action": "on",
+      "when": {
+        "type": "cron",
+        "cron": "0 8 * * * *"
+      },
+      "updatedAt": "2025-09-21T07:32:04.764Z"
+    }
+  ],
+  "rules": [
+    {
+      "id": "220fa3ad-6903-4303-83ab-3f5d99c46bdb",
+      "enabled": true,
+      "name": "Fan >30C",
+      "when": {
+        "chipId": "4838A2996580",
+        "field": "พัดลม",
+        "op": ">",
+        "value": "30"
+      },
+      "then": {
+        "chipId": "4838A2996580",
+        "channel": "relay1",
+        "action": "on"
+      }
+    }
+  ],
+  "buttons": [
+    {
+      "id": "9fd866d5-0a0b-463d-9896-42aee798699a",
+      "enabled": true,
+      "name": "พัดลมระบายความร้อน",
+      "chipId": "4838A2996580",
+      "channel": "relay4",
+      "action": "on"
+    }
+  ],
+  "conditions": [
+    {
+      "id": "fe23b0d9-a18c-4540-8044-2136ae78035f",
+      "enabled": true,
+      "name": "พัดลมระบายอากาศ",
+      "chipId": null,
+      "sensor": "temp",
+      "operator": ">",
+      "threshold": 30,
+      "targetChip": "4838A2996580",
+      "targetChannel": "fan1",
+      "action": "on"
+    }
+  ],
+  "relayConfigs": [
+    {
+      "id": "55dda911-f020-4917-87d5-2a3da3de2e99",
+      "name": "รีเลย์ 1",
+      "channel": "relay1",
+      "type": "gpio",
+      "address": null,
+      "enabled": true,
+      "icon": "🔴"
+    },
+    {
+      "id": "8923af9b-1c76-421b-9764-8b5dbe76cf0c",
+      "name": "รีเลย์ 2",
+      "channel": "relay2",
+      "type": "gpio",
+      "address": null,
+      "enabled": true,
+      "icon": "🟠"
+    },
+    {
+      "id": "9be2e7fe-a157-48ef-b0ff-90c6efd96edb",
+      "name": "รีเลย์ 3",
+      "channel": "relay3",
+      "type": "gpio",
+      "address": null,
+      "enabled": true,
+      "icon": "🟡"
+    },
+    {
+      "id": "fa7fdbda-fccf-4a84-a79d-0bd6ad749387",
+      "name": "รีเลย์ 4",
+      "channel": "relay4",
+      "type": "gpio",
+      "address": null,
+      "enabled": true,
+      "icon": "🟢"
+    }
+  ],
+  "gaugeConfigs": [
+    {
+      "id": "ede29b64-adb6-436e-abe9-76f749224ffb",
+      "name": "อุณหภูมิ",
+      "sensor": "temp",
+      "unit": "°C",
+      "max": 50,
+      "min": 0,
+      "color": "#EF4444",
+      "icon": "🌡️",
+      "enabled": true,
+      "order": 1,
+      "createdAt": "2025-09-21T07:46:11.664Z"
+    },
+    {
+      "id": "4d009d8d-c587-4578-b6cd-25a94436c702",
+      "name": "ความชื้นอากาศ",
+      "sensor": "humid",
+      "unit": "%",
+      "max": 100,
+      "min": 0,
+      "color": "#06b6d4",
+      "icon": "💧",
+      "enabled": true,
+      "order": 2,
+      "createdAt": "2025-09-21T07:46:11.665Z",
+      "transform": null,
+      "updatedAt": "2025-09-21T08:02:06.769Z"
+    },
+    {
+      "id": "c938b7eb-0d89-4f96-ab96-9161442f9ffa",
+      "name": "ความชื้นดิน",
+      "sensor": "soil",
+      "unit": "%",
+      "max": 100,
+      "min": 0,
+      "color": "#8B5CF6",
+      "icon": "🌱",
+      "enabled": true,
+      "order": 3,
+      "createdAt": "2025-09-21T07:46:11.665Z"
+    },
+    {
+      "id": "1f1eadfd-99d7-427f-9cae-bbcbc3c0f2d0",
+      "name": "แสง",
+      "sensor": "lux",
+      "unit": "lx",
+      "max": 5000,
+      "min": 0,
+      "color": "#F59E0B",
+      "icon": "☀️",
+      "enabled": true,
+      "order": 4,
+      "createdAt": "2025-09-21T07:46:11.665Z"
+    },
+    {
+      "id": "732afe1b-874b-43cf-8eba-8dea6f60da33",
+      "name": "สัญญาณ WiFi",
+      "sensor": "rssi",
+      "unit": "dBm",
+      "max": -30,
+      "min": -100,
+      "color": "#10B981",
+      "icon": "📶",
+      "enabled": true,
+      "order": 5,
+      "transform": "wifi_strength",
+      "createdAt": "2025-09-21T07:46:11.665Z"
+    }
+  ],
+  "chartConfigs": [
+    {
+      "id": "43f83a22-fb9a-47a2-897f-e6aa422fad34",
+      "name": "อุณหภูมิ",
+      "sensor": "temp",
+      "unit": "°C",
+      "color": "#ef4444",
+      "icon": "🌡️",
+      "enabled": true,
+      "chartType": "line",
+      "order": 1,
+      "createdAt": "2025-09-21T07:46:11.680Z",
+      "updatedAt": "2025-09-21T08:01:05.799Z"
+    },
+    {
+      "id": "6b375386-8c51-40fe-a4cf-526f7904d1e6",
+      "name": "ความชื้นอากาศ",
+      "sensor": "humid",
+      "unit": "%",
+      "color": "#06b6d4",
+      "icon": "💧",
+      "enabled": false,
+      "chartType": "bar",
+      "order": 2,
+      "createdAt": "2025-09-21T07:46:11.680Z",
+      "updatedAt": "2025-09-21T08:01:09.414Z"
+    },
+    {
+      "id": "569df636-526d-44d1-8934-b2d56d47629e",
+      "name": "ความชื้นดิน",
+      "sensor": "soil",
+      "unit": "%",
+      "color": "#8B5CF6",
+      "icon": "🌱",
+      "enabled": true,
+      "chartType": "line",
+      "order": 3,
+      "createdAt": "2025-09-21T07:46:11.680Z",
+      "updatedAt": "2025-09-21T07:48:19.276Z"
+    }
+  ],
+  "version": "2.0.0",
+  "lastSaved": "2025-09-21T08:03:16.900Z",
+  "totalItems": {
+    "schedules": 1,
+    "rules": 1,
+    "buttons": 1,
+    "conditions": 1,
+    "relayConfigs": 4,
+    "gaugeConfigs": 5,
+    "chartConfigs": 3
+  }
+}
